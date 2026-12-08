@@ -1,0 +1,142 @@
+{
+  "$defs": {
+    "EntityOp": {
+      "additionalProperties": false,
+      "description": "One whole-entity operation. ``before``/``after`` are canonical JSON dumps.",
+      "properties": {
+        "after": {
+          "anyOf": [
+            {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "After"
+        },
+        "before": {
+          "anyOf": [
+            {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Before"
+        },
+        "id": {
+          "maxLength": 64,
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "op": {
+          "enum": [
+            "add",
+            "update",
+            "remove"
+          ],
+          "title": "Op",
+          "type": "string"
+        },
+        "section": {
+          "anyOf": [
+            {
+              "enum": [
+                "metadata",
+                "site"
+              ],
+              "type": "string"
+            },
+            {
+              "enum": [
+                "materials",
+                "wall_assemblies",
+                "buildings",
+                "levels",
+                "wall_joints",
+                "walls",
+                "doors",
+                "windows",
+                "rooms",
+                "staircases",
+                "columns",
+                "beams",
+                "slabs",
+                "roofs",
+                "furniture",
+                "dimensions",
+                "constraints"
+              ],
+              "type": "string"
+            }
+          ],
+          "title": "Section"
+        }
+      },
+      "required": [
+        "op",
+        "section",
+        "id"
+      ],
+      "title": "EntityOp",
+      "type": "object"
+    }
+  },
+  "$id": "https://schemas.archon.ai/cbm/1.0.0/changeset.json",
+  "additionalProperties": false,
+  "properties": {
+    "base_revision": {
+      "minimum": 0,
+      "title": "Base Revision",
+      "type": "integer"
+    },
+    "changeset_id": {
+      "maxLength": 64,
+      "minLength": 1,
+      "title": "Changeset Id",
+      "type": "string"
+    },
+    "command_type": {
+      "anyOf": [
+        {
+          "maxLength": 100,
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Command Type"
+    },
+    "ops": {
+      "items": {
+        "$ref": "#/$defs/EntityOp"
+      },
+      "maxItems": 50000,
+      "minItems": 1,
+      "title": "Ops",
+      "type": "array"
+    },
+    "summary": {
+      "default": "",
+      "maxLength": 500,
+      "title": "Summary",
+      "type": "string"
+    }
+  },
+  "required": [
+    "changeset_id",
+    "base_revision",
+    "ops"
+  ],
+  "title": "ChangeSet",
+  "type": "object"
+}

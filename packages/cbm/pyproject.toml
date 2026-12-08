@@ -1,0 +1,13 @@
+[project]
+name = "archon-cbm"
+version = "1.0.0"
+description = "ARCHON AI Canonical Building Model (schema v1): entities, integrity validation, change sets."
+requires-python = ">=3.12"
+dependencies = ["pydantic>=2.9,<3"]
+
+[build-system]
+requires = ["hatchling>=1.25"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/archon_cbm"]

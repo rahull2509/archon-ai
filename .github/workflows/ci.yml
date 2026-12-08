@@ -1,0 +1,53 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  python:
+    name: Python (CBM)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+        with:
+          version: "0.12.0"
+          enable-cache: true
+      - name: Install Python
+        run: uv python install 3.12
+      - name: Sync (locked)
+        run: uv sync --all-groups --locked
+      - name: Ruff lint
+        run: uv run ruff check .
+      - name: Ruff format check
+        run: uv run ruff format --check .
+      - name: Mypy (strict)
+        run: uv run mypy
+      - name: Tests
+        run: uv run pytest --cov=archon_cbm --cov-report=term-missing --cov-fail-under=90
+      - name: CBM JSON Schema drift
+        run: uv run python -m archon_cbm.schema_export --out packages/cbm/schema --check
+
+  infra:
+    name: Compose config
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate docker-compose
+        env:
+          POSTGRES_SUPERUSER_PASSWORD: ci
+          ARCHON_MIGRATOR_PASSWORD: ci
+          ARCHON_APP_PASSWORD: ci
+          REDIS_PASSWORD: ci
+        run: docker compose -f infra/docker/docker-compose.yml config --quiet
