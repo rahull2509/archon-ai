@@ -32,8 +32,30 @@ from archon_cbm.ids import EntityId, EntityKind, kind_of
 
 SCHEMA_VERSION: Final = "1.0.0"
 
+CollectionName = Literal[
+    "materials",
+    "wall_assemblies",
+    "buildings",
+    "levels",
+    "wall_joints",
+    "walls",
+    "doors",
+    "windows",
+    "rooms",
+    "staircases",
+    "columns",
+    "beams",
+    "slabs",
+    "roofs",
+    "furniture",
+    "dimensions",
+    "constraints",
+]
+SingletonName = Literal["metadata", "site"]
+SectionName = SingletonName | CollectionName
+
 # Canonical, deterministic collection order (also used for diffs and serialisation).
-COLLECTIONS: Final[dict[str, EntityKind]] = {
+COLLECTIONS: Final[dict[CollectionName, EntityKind]] = {
     "materials": EntityKind.MATERIAL,
     "wall_assemblies": EntityKind.WALL_ASSEMBLY,
     "buildings": EntityKind.BUILDING,
@@ -54,28 +76,7 @@ COLLECTIONS: Final[dict[str, EntityKind]] = {
 }
 
 # Singleton sections that may only be *updated* by change operations.
-SINGLETONS: Final = ("metadata", "site")
-
-CollectionName = Literal[
-    "materials",
-    "wall_assemblies",
-    "buildings",
-    "levels",
-    "wall_joints",
-    "walls",
-    "doors",
-    "windows",
-    "rooms",
-    "staircases",
-    "columns",
-    "beams",
-    "slabs",
-    "roofs",
-    "furniture",
-    "dimensions",
-    "constraints",
-]
-SectionName = Literal["metadata", "site"] | CollectionName
+SINGLETONS: Final[tuple[SingletonName, ...]] = ("metadata", "site")
 
 
 class ModelOrigin(BaseModel):

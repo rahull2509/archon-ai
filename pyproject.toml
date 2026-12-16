@@ -27,6 +27,8 @@ archon-cbm = { workspace = true }
 line-length = 110
 target-version = "py312"
 src = ["packages/cbm/src", "packages/cbm/tests"]
+# Markdown code blocks in docs are illustrative (often pseudo-code); don't lint/format them.
+extend-exclude = ["**/*.md"]
 
 [tool.ruff.lint]
 select = ["E", "F", "W", "I", "B", "UP", "N", "SIM", "RUF", "PL", "BLE", "S", "T20", "PT"]

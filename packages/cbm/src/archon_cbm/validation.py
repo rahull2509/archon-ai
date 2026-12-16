@@ -258,29 +258,32 @@ class _Checker:
 
     def check_level_scoped(self) -> None:
         m = self.m
-        scoped = [
-            *m.rooms.values(),
-            *m.columns.values(),
-            *m.beams.values(),
-            *m.slabs.values(),
-            *m.roofs.values(),
-            *m.dimensions.values(),
+        scoped: list[tuple[str, str]] = [
+            *((e.id, e.level_id) for e in m.rooms.values()),
+            *((e.id, e.level_id) for e in m.columns.values()),
+            *((e.id, e.level_id) for e in m.beams.values()),
+            *((e.id, e.level_id) for e in m.slabs.values()),
+            *((e.id, e.level_id) for e in m.roofs.values()),
+            *((e.id, e.level_id) for e in m.dimensions.values()),
         ]
-        for e in scoped:
-            self.level_ref(e.id, e.level_id)
+        for entity_id, level_id in scoped:
+            self.level_ref(entity_id, level_id)
         for room in m.rooms.values():
             for attr in ("floor_finish_id", "wall_finish_id", "ceiling_finish_id"):
                 self.ref(room.id, attr, getattr(room, attr), "materials")
         for f in m.furniture.values():
             self.level_ref(f.id, f.level_id)
-            if f.room_id is not None and self.ref(f.id, "room_id", f.room_id, "rooms"):
-                if m.rooms[f.room_id].level_id != f.level_id:
-                    self.error(
-                        IssueCode.LEVEL_MISMATCH,
-                        f.id,
-                        "furniture and its room are on different levels",
-                        f.room_id,
-                    )
+            if (
+                f.room_id is not None
+                and self.ref(f.id, "room_id", f.room_id, "rooms")
+                and m.rooms[f.room_id].level_id != f.level_id
+            ):
+                self.error(
+                    IssueCode.LEVEL_MISMATCH,
+                    f.id,
+                    "furniture and its room are on different levels",
+                    f.room_id,
+                )
 
     def check_staircases(self) -> None:
         m = self.m
