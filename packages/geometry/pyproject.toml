@@ -1,0 +1,17 @@
+[project]
+name = "archon-geometry"
+version = "1.0.0"
+description = "ARCHON AI deterministic computational geometry kernel over the Canonical Building Model."
+requires-python = ">=3.12"
+dependencies = [
+    "archon-cbm",
+    "numpy>=2.1,<3",
+    "shapely>=2.0.6,<3",
+]
+
+[build-system]
+requires = ["hatchling>=1.25"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/archon_geometry"]

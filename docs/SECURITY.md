@@ -18,7 +18,9 @@
 
 ## 2. Identity & access
 * OIDC provider: **Clerk** for initial development behind a provider-agnostic OIDC/JWKS abstraction (`DECISION_LOG.md` D-010). Backend cryptographically verifies JWTs via JWKS (RS256/ES256/EdDSA); no passwords stored by ARCHON.
-* RBAC roles per org: `owner, admin, architect, engineer, designer, contractor, viewer, billing_admin`; project-level grants refine access. Permissions are strings (`design.edit`, `design.approve`, `estimate.view`, …) checked by a single `require_permission`.
+* RBAC roles per org: `owner, admin, architect, engineer, designer, contractor, viewer, billing_admin`; project-level grants (`project.project_members`) refine per-project mutation access. Permissions are explicit strings enforced server-side with deny-by-default (`require_org_permission`, `require_project_permission`). Only `owner` may assign/modify/remove `owner` roles; last active `owner` cannot be demoted or removed.
+* Rate limiting: Redis-backed fixed-window limits (with local sliding-window fallback) applied to `/v1/me`, `POST /v1/orgs`, `POST /v1/orgs/{org_id}/invitations`, and `POST /v1/invitations/accept` returning `429 RATE_LIMIT_EXCEEDED` + `Retry-After`.
+* Invitation tokens: 32-byte `secrets.token_urlsafe`, stored strictly as SHA-256 hash (`tenancy.invitations.token_hash`), email-matched and expiration-enforced on acceptance.
 * API keys: org-scoped, permission-scoped, hashed (argon2id/sha256+pepper), prefix shown for identification, rotation & expiry.
 
 ## 3. Data protection

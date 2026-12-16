@@ -8,12 +8,14 @@ PostgreSQL FORCE ROW LEVEL SECURITY.
 from __future__ import annotations
 
 import uuid
+from datetime import datetime
 from typing import Any
 
 from geoalchemy2 import Geography, Geometry
 from sqlalchemy import (
     BigInteger,
     CheckConstraint,
+    DateTime,
     Double,
     ForeignKey,
     ForeignKeyConstraint,
@@ -51,6 +53,8 @@ class Project(UUIDPrimaryKeyMixin, TimestampMixin, Base):
         ForeignKey("identity.users.id", ondelete="SET NULL"),
         nullable=True,
     )
+    archived_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    deleted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
 
 class ProjectMember(UUIDPrimaryKeyMixin, TimestampMixin, Base):

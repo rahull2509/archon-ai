@@ -1,0 +1,11 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@import "@archon/ui/tokens.css";
+
+body {
+  background-color: var(--archon-bg);
+  color: var(--archon-fg);
+  font-feature-settings: "tnum" 1;
+}

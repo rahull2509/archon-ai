@@ -106,3 +106,42 @@ async def unscoped_transaction(
     """
     async with session_factory() as session, session.begin():
         yield session
+
+
+@asynccontextmanager
+async def user_scoped_transaction(
+    session_factory: async_sessionmaker[AsyncSession],
+    user_id: uuid.UUID,
+) -> AsyncIterator[AsyncSession]:
+    """Open a transaction with ONLY ``app.user_id`` bound locally (``app.org_id`` remains unset).
+
+    Used strictly for authenticated cross-org discovery (e.g. ``GET /v1/orgs`` or
+    verifying an authenticated user's membership in a target organization) where
+    PostgreSQL RLS policies restrict visibility to ``user_id = platform.current_user_id()``.
+    """
+    if not isinstance(user_id, uuid.UUID):
+        raise TypeError("user_id must be a uuid.UUID")
+    async with session_factory() as session, session.begin():
+        await session.execute(
+            text("SELECT set_config(:user_key, :user_val, true), set_config(:org_key, '', true)"),
+            {"user_key": APP_USER_ID_SETTING, "user_val": str(user_id), "org_key": APP_ORG_ID_SETTING},
+        )
+        yield session
+
+
+@asynccontextmanager
+async def invitation_lookup_transaction(
+    session_factory: async_sessionmaker[AsyncSession],
+    token_hash: str,
+) -> AsyncIterator[AsyncSession]:
+    """Open a transaction scoped strictly to a single invitation token hash for acceptance lookup."""
+    if not token_hash:
+        raise ValueError("token_hash must be non-empty")
+    async with session_factory() as session, session.begin():
+        await session.execute(
+            text(
+                "SELECT set_config('app.invitation_token_hash', :tok, true), set_config(:org_key, '', true)"
+            ),
+            {"tok": token_hash, "org_key": APP_ORG_ID_SETTING},
+        )
+        yield session

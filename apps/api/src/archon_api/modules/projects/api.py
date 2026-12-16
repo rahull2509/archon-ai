@@ -1,3 +1,5 @@
-"""Public interface for the projects module (service endpoints land in Task 1.5)."""
+"""Public interface for the projects module."""
 
-__all__: list[str] = []
+from archon_api.modules.projects.router import router
+
+__all__ = ["router"]

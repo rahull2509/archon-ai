@@ -66,3 +66,9 @@ LLM produces the program/constraints; OR-Tools CP-SAT produces geometry on a 100
 
 ### D-015 · 2026-12-09 · Accepted — Local workaround for Windows Application Control
 On the audit machine WDAC blocks mypyc-compiled mypy and `.exe` shims. Local checks use `python -m …` and a pure-Python mypy build; CI uses standard tooling. No policy changes attempted.
+
+### D-016 · 2026-12-16 · Accepted — Fail-closed user-scoped discovery RLS policies
+**Context:** `tenancy.organizations`, `tenancy.memberships`, and `tenancy.invitations` enforce `FORCE ROW LEVEL SECURITY` on `app.org_id`, yet authenticated users need `GET /v1/orgs` and `POST /v1/invitations/accept` before an `org_id` is selected.
+**Options:** (a) disable RLS on `tenancy.*`; (b) use a `BYPASSRLS` role for discovery; (c) add narrow `FOR SELECT` RLS policies gated on `platform.current_org_id() IS NULL` + verified `platform.current_user_id()` / `app.invitation_token_hash`.
+**Decision:** (c) in migration `20261216_0002`.
+**Consequences:** Zero `BYPASSRLS` roles; org-scoped transactions (`app.org_id` set) remain strictly isolated to that single tenant; unscoped requests with no `app.user_id` still fail closed (0 rows); write policies continue to require `org_id = platform.current_org_id()`.

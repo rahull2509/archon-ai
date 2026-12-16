@@ -1,0 +1,31 @@
+/* ARCHON AI Design Tokens (docs/UI_UX_SPECIFICATION.md §5) */
+:root {
+  --archon-bg: #f8fafc;
+  --archon-surface: #ffffff;
+  --archon-surface-muted: #f1f5f9;
+  --archon-border: #e2e8f0;
+  --archon-fg: #0f172a;
+  --archon-fg-muted: #475569;
+  --archon-accent: #2563eb;
+  --archon-accent-hover: #1d4ed8;
+  --archon-accent-fg: #ffffff;
+  --archon-danger: #dc2626;
+  --archon-danger-hover: #b91c1c;
+  --archon-success: #16a34a;
+  --archon-warning: #d97706;
+  --archon-radius-sm: 0.375rem;
+  --archon-radius-md: 0.5rem;
+  --archon-radius-lg: 0.75rem;
+}
+
+.theme-studio-dark {
+  --archon-bg: #0b0f17;
+  --archon-surface: #131926;
+  --archon-surface-muted: #1b2434;
+  --archon-border: #263248;
+  --archon-fg: #f1f5f9;
+  --archon-fg-muted: #94a3b8;
+  --archon-accent: #3b82f6;
+  --archon-accent-hover: #2563eb;
+  --archon-accent-fg: #ffffff;
+}

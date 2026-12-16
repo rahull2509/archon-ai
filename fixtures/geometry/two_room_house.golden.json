@@ -1,0 +1,89 @@
+{
+  "schema_version": "1.0.0",
+  "content_hash": "sha256:4988ad6e54a2801270294f59eb2df6a08951e82e009bda41156fdb851829f834",
+  "plot": {
+    "area_mm2": 300000000.0,
+    "perimeter_mm": 70000.0,
+    "buildable_area_mm2": 201500000.0,
+    "buildable_outer_ring": [
+      [
+        1000.0,
+        3000.0
+      ],
+      [
+        14000.0,
+        3000.0
+      ],
+      [
+        14000.0,
+        18500.0
+      ],
+      [
+        1000.0,
+        18500.0
+      ]
+    ]
+  },
+  "rooms": {
+    "rom_01HF7YAT000000000000000001": {
+      "area_mm2": 37830000.0,
+      "perimeter_mm": 25300.0,
+      "min_width_mm": 4850.0,
+      "adjacent_room_ids": [
+        "rom_01HF7YAT000000000000000002"
+      ],
+      "connected_room_ids": [
+        "rom_01HF7YAT000000000000000002"
+      ],
+      "net_outer_ring": [
+        [
+          2100.0,
+          3100.0
+        ],
+        [
+          6950.0,
+          3100.0
+        ],
+        [
+          6950.0,
+          10900.0
+        ],
+        [
+          2100.0,
+          10900.0
+        ]
+      ]
+    },
+    "rom_01HF7YAT000000000000000002": {
+      "area_mm2": 37830000.0,
+      "perimeter_mm": 25300.0,
+      "min_width_mm": 4850.0,
+      "adjacent_room_ids": [
+        "rom_01HF7YAT000000000000000001"
+      ],
+      "connected_room_ids": [
+        "rom_01HF7YAT000000000000000001"
+      ],
+      "net_outer_ring": [
+        [
+          7050.0,
+          3100.0
+        ],
+        [
+          11900.0,
+          3100.0
+        ],
+        [
+          11900.0,
+          10900.0
+        ],
+        [
+          7050.0,
+          10900.0
+        ]
+      ]
+    }
+  },
+  "wall_count": 7,
+  "opening_count": 2
+}

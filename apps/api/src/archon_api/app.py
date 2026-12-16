@@ -18,8 +18,12 @@ from archon_api.core.db.engine import create_runtime_engine, create_session_fact
 from archon_api.core.errors import register_exception_handlers
 from archon_api.core.logging import configure_logging
 from archon_api.core.middleware import RequestContextMiddleware
+from archon_api.core.rate_limit import RateLimiter
 from archon_api.core.redis import create_redis_client
 from archon_api.modules.health.api import router as health_router
+from archon_api.modules.identity.api import router as identity_router
+from archon_api.modules.projects.api import router as projects_router
+from archon_api.modules.tenancy.api import router as tenancy_router
 
 logger = logging.getLogger(__name__)
 
@@ -59,6 +63,7 @@ def create_app(
         app.state.session_factory = create_session_factory(engine)
         app.state.redis_client = redis_conn
         app.state.auth_provider = auth
+        app.state.rate_limiter = RateLimiter()
 
         logger.info(
             "api_startup",
@@ -110,5 +115,8 @@ def create_app(
 
     # Routers
     app.include_router(health_router)
+    app.include_router(identity_router)
+    app.include_router(tenancy_router)
+    app.include_router(projects_router)
 
     return app

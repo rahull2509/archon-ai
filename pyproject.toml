@@ -3,10 +3,11 @@
 name = "archon-workspace"
 version = "0.0.0"
 requires-python = ">=3.12,<3.14"
-dependencies = ["archon-cbm", "archon-api"]
+dependencies = ["archon-cbm", "archon-geometry", "archon-api"]
 
 [dependency-groups]
 dev = [
+    "hypothesis>=6.120",
     "pytest>=8.3",
     "pytest-asyncio>=0.24",
     "pytest-cov>=5.0",
@@ -18,17 +19,25 @@ dev = [
 package = false
 
 [tool.uv.workspace]
-members = ["packages/cbm", "apps/api"]
+members = ["packages/cbm", "packages/geometry", "apps/api"]
 
 [tool.uv.sources]
 archon-cbm = { workspace = true }
+archon-geometry = { workspace = true }
 archon-api = { workspace = true }
 
 # ---------------------------------------------------------------- lint / format
 [tool.ruff]
 line-length = 110
 target-version = "py312"
-src = ["packages/cbm/src", "packages/cbm/tests", "apps/api/src", "apps/api/tests"]
+src = [
+    "packages/cbm/src",
+    "packages/cbm/tests",
+    "packages/geometry/src",
+    "packages/geometry/tests",
+    "apps/api/src",
+    "apps/api/tests",
+]
 # Markdown code blocks in docs are illustrative (often pseudo-code); don't lint/format them.
 extend-exclude = ["**/*.md"]
 
@@ -42,7 +51,7 @@ ignore = [
 ]
 
 [tool.ruff.lint.per-file-ignores]
-"**/tests/**" = ["S101", "PLR2004", "S311", "S105", "S106"]
+"**/tests/**" = ["S101", "PLR2004", "S311", "S105", "S106", "PLR0915"]
 "packages/cbm/src/archon_cbm/schema_export.py" = ["T201"]
 "apps/api/alembic/versions/**" = ["N999"]
 
@@ -51,11 +60,11 @@ ignore = [
 python_version = "3.12"
 strict = true
 plugins = ["pydantic.mypy"]
-mypy_path = ["packages/cbm/src", "apps/api/src"]
-packages = ["archon_cbm", "archon_api"]
+mypy_path = ["packages/cbm/src", "packages/geometry/src", "apps/api/src"]
+packages = ["archon_cbm", "archon_geometry", "archon_api"]
 
 [[tool.mypy.overrides]]
-module = ["geoalchemy2.*"]
+module = ["geoalchemy2.*", "shapely.*"]
 ignore_missing_imports = true
 
 [tool.pydantic-mypy]
@@ -65,7 +74,7 @@ warn_required_dynamic_aliases = true
 
 # ---------------------------------------------------------------- tests
 [tool.pytest.ini_options]
-testpaths = ["packages/cbm/tests", "apps/api/tests"]
+testpaths = ["packages/cbm/tests", "packages/geometry/tests", "apps/api/tests"]
 addopts = "-ra --strict-markers --strict-config"
 xfail_strict = true
 asyncio_mode = "auto"

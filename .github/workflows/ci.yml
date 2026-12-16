@@ -33,16 +33,17 @@ jobs:
         run: uv run ruff format --check .
       - name: Mypy (strict)
         run: uv run mypy
-      - name: Unit tests (CBM + API)
-        run: >
-          uv run pytest -m "not integration"
-          --cov=archon_cbm --cov=archon_api
-          --cov-report=term-missing --cov-fail-under=85
+      - name: CBM unit tests (coverage >= 90%)
+        run: uv run pytest packages/cbm/tests --cov=archon_cbm --cov-report=term-missing --cov-fail-under=90
+      - name: Geometry kernel tests, Hypothesis invariants & benchmarks (coverage >= 85%)
+        run: uv run pytest packages/geometry/tests --cov=archon_geometry --cov-report=term-missing --cov-fail-under=85
+      - name: API unit tests
+        run: uv run pytest apps/api/tests/unit -v
       - name: CBM JSON Schema drift
         run: uv run python -m archon_cbm.schema_export --out packages/cbm/schema --check
 
   python-integration:
-    name: PostgreSQL/PostGIS Migrations & Tenant Isolation
+    name: PostgreSQL/PostGIS Migrations, Auth, RBAC & Tenant Isolation
     runs-on: ubuntu-latest
     timeout-minutes: 15
     services:
@@ -88,13 +89,37 @@ jobs:
         run: |
           sudo apt-get update -qq && sudo apt-get install -y -qq postgresql-client
           PGHOST=127.0.0.1 bash infra/docker/postgres/init/01-roles-and-extensions.sh
-      - name: Run migrations, DB integration & tenant-isolation tests
+      - name: Run full API unit + integration, migration & RLS suite (coverage >= 85%)
         env:
           ARCHON_REQUIRE_INTEGRATION: "1"
           ARCHON_TEST_MIGRATOR_DATABASE_URL: postgresql+asyncpg://archon_migrator:ci_migrator_password@127.0.0.1:5432/archon_test
           ARCHON_TEST_DATABASE_URL: postgresql+asyncpg://archon_app:ci_app_password@127.0.0.1:5432/archon_test
           ARCHON_TEST_REDIS_URL: redis://127.0.0.1:6379/0
-        run: uv run pytest -m integration -v
+        run: >
+          uv run pytest apps/api/tests -v
+          --cov=archon_api --cov-report=term-missing --cov-fail-under=85
+
+  web:
+    name: Frontend (Typecheck, Unit Tests, Production Build)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10.32.1
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+      - name: Typecheck
+        run: pnpm run typecheck
+      - name: Unit tests
+        run: pnpm run test
+      - name: Production build
+        run: pnpm run build
 
   infra:
     name: Docker Compose Config
