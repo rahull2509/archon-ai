@@ -17,7 +17,7 @@
 | Supply chain | Lockfiles (`uv.lock`, `pnpm-lock.yaml`), Dependabot/Renovate, pinned CI actions, SBOM |
 
 ## 2. Identity & access
-* OIDC provider (decision pending: DECISION_LOG D-010). Backend validates JWTs; no passwords stored by ARCHON if an IdP is used.
+* OIDC provider: **Clerk** for initial development behind a provider-agnostic OIDC/JWKS abstraction (`DECISION_LOG.md` D-010). Backend cryptographically verifies JWTs via JWKS (RS256/ES256/EdDSA); no passwords stored by ARCHON.
 * RBAC roles per org: `owner, admin, architect, engineer, designer, contractor, viewer, billing_admin`; project-level grants refine access. Permissions are strings (`design.edit`, `design.approve`, `estimate.view`, …) checked by a single `require_permission`.
 * API keys: org-scoped, permission-scoped, hashed (argon2id/sha256+pepper), prefix shown for identification, rotation & expiry.
 

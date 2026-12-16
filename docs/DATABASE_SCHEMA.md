@@ -1,6 +1,6 @@
 # ARCHON AI — Database Schema
 
-> Status: **Design** (Phase 0). Migrations land in Phase 1 (`apps/api/alembic/`). Local PostgreSQL/PostGIS + role bootstrap is in [`infra/docker`](../infra/docker).
+> Status: **Core schemas (`identity`, `tenancy`, `project`, `platform`, `audit`) implemented in Alembic migration `20261216_0001`** (`apps/api/alembic/versions/`). `design.*` and `revision.*` migrations land in Task 1.6. Local PostgreSQL/PostGIS + role bootstrap is in [`infra/docker`](../infra/docker).
 
 ## 1. Principles
 
@@ -41,12 +41,14 @@ org_id uuid NOT NULL REFERENCES tenancy.organizations(id),
 ALTER TABLE design.walls ENABLE ROW LEVEL SECURITY;
 ALTER TABLE design.walls FORCE ROW LEVEL SECURITY;
 CREATE POLICY tenant_isolation ON design.walls
-  USING (org_id = current_setting('app.org_id', true)::uuid)
-  WITH CHECK (org_id = current_setting('app.org_id', true)::uuid);
+  FOR ALL
+  USING (org_id = platform.current_org_id())
+  WITH CHECK (org_id = platform.current_org_id());
+-- where platform.current_org_id() = NULLIF(current_setting('app.org_id', true), '')::uuid
 ```
 
-* The API/worker connect as **`archon_app`** (NOSUPERUSER, NOBYPASSRLS, not table owner). Tables are owned by **`archon_migrator`**, used only by Alembic. Both roles are created by `infra/docker/postgres/init/01-roles-and-extensions.sh`.
-* Each request/job opens a transaction and runs `SET LOCAL app.org_id = '<uuid>'` and `SET LOCAL app.user_id = '<uuid>'` (via a SQLAlchemy `after_begin` hook). If unset, `current_setting(..., true)` is NULL → policies match nothing (fail closed).
+* The API/worker connect as **`archon_app`** (NOSUPERUSER, NOBYPASSRLS, not table owner). Tables are owned by **`archon_migrator`**, used only by Alembic (`platform.alembic_version`). Both roles are created by `infra/docker/postgres/init/01-roles-and-extensions.sh`.
+* Each request/job opens a transaction and binds `app.org_id` (and `app.user_id`) locally via parameterized `set_config(..., true)` (identical to `SET LOCAL`, implemented in `archon_api.core.db.tenancy`). If unset or reset to `''`, `platform.current_org_id()` returns `NULL` → policies match nothing (fail closed).
 * **Composite FKs** prevent cross-tenant references even for buggy code: e.g. `design.walls (org_id, model_id) REFERENCES design.models (org_id, id)`; every parent has `UNIQUE (org_id, id)`.
 * Cross-tenant platform tables (`billing.plans`, global price books, rulesets marked public) have no `org_id` and are read-only to `archon_app`.
 * **Tenant-isolation test suite** (required gate for SaaS phases): for every RLS table, insert as org A, assert invisible/unwritable as org B and with no org set.
