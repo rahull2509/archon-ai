@@ -20,6 +20,7 @@ from archon_api.core.logging import configure_logging
 from archon_api.core.middleware import RequestContextMiddleware
 from archon_api.core.rate_limit import RateLimiter
 from archon_api.core.redis import create_redis_client
+from archon_api.modules.design.api import router as design_router
 from archon_api.modules.health.api import router as health_router
 from archon_api.modules.identity.api import router as identity_router
 from archon_api.modules.projects.api import router as projects_router
@@ -118,5 +119,6 @@ def create_app(
     app.include_router(identity_router)
     app.include_router(tenancy_router)
     app.include_router(projects_router)
+    app.include_router(design_router)
 
     return app

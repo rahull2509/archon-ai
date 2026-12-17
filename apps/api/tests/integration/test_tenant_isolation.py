@@ -25,6 +25,16 @@ from archon_api.core.db.models_registry import TENANT_RLS_TABLES
 from archon_api.core.db.tenancy import TenantContext, tenant_transaction, unscoped_transaction
 from archon_api.core.ids import new_uuid7
 from archon_api.modules.audit.api import record_audit_event
+from archon_api.modules.design.models import (
+    ChangesetRecord,
+    DesignLevelRow,
+    DesignModel,
+    DesignRoomRow,
+    DesignWallRow,
+    NamedVersionRecord,
+    RevisionRecord,
+    SnapshotRecord,
+)
 from archon_api.modules.identity.models import ApiKey, User
 from archon_api.modules.platform.models import IdempotencyKey, Job, OutboxEvent
 from archon_api.modules.projects.models import Building, Plot, Project, ProjectMember, Site
@@ -77,7 +87,9 @@ async def test_pg_catalog_proves_force_rls_on_all_tenant_tables(migrator_engine:
                         SELECT table_schema, table_name
                         FROM information_schema.columns
                         WHERE column_name = 'org_id'
-                          AND table_schema IN ('identity', 'tenancy', 'project', 'platform', 'audit')
+                          AND table_schema IN (
+                              'identity', 'tenancy', 'project', 'design', 'revision', 'platform', 'audit'
+                          )
                           AND table_name NOT LIKE 'events_%'
                         """
                     )
@@ -107,6 +119,8 @@ async def _seed_tenant(
     project_member_id = new_uuid7()
     job_id = new_uuid7()
     idem_id = new_uuid7()
+    design_model_id = new_uuid7()
+    revision_id = new_uuid7()
 
     ctx = TenantContext(org_id=org_id, user_id=user_id)
     async with tenant_transaction(session_factory, ctx) as session:
@@ -184,6 +198,105 @@ async def _seed_tenant(
                 site_id=site_id,
                 entity_id=f"bld_{_SAMPLE_ULID}",
                 name=f"Building {tag}",
+            )
+        )
+        session.add(
+            DesignModel(
+                id=design_model_id,
+                org_id=org_id,
+                project_id=project_id,
+                model_entity_id=f"mdl_{_SAMPLE_ULID}",
+                name=f"Model {tag}",
+                content_hash=f"sha256-{tag}",
+                document={"schema_version": "1.0.0"},
+                created_by_user_id=user_id,
+            )
+        )
+        await session.flush()
+        session.add(
+            DesignLevelRow(
+                id=new_uuid7(),
+                org_id=org_id,
+                model_id=design_model_id,
+                entity_id=f"lvl_{_SAMPLE_ULID}",
+                building_entity_id=f"bld_{_SAMPLE_ULID}",
+                name="Ground Floor",
+                idx=0,
+                elevation_mm=0,
+                height_mm=3200,
+                default_wall_height_mm=3000,
+            )
+        )
+        session.add(
+            DesignWallRow(
+                id=new_uuid7(),
+                org_id=org_id,
+                model_id=design_model_id,
+                entity_id=f"wal_{_SAMPLE_ULID}",
+                level_entity_id=f"lvl_{_SAMPLE_ULID}",
+                start_joint_entity_id=f"jnt_{_SAMPLE_ULID}",
+                end_joint_entity_id="jnt_01J00000000000000000000002",
+                kind="exterior",
+                thickness_mm=200,
+                centerline=WKTElement("LINESTRING(0 0, 5000 0)", srid=0),
+            )
+        )
+        session.add(
+            DesignRoomRow(
+                id=new_uuid7(),
+                org_id=org_id,
+                model_id=design_model_id,
+                entity_id=f"rm_{_SAMPLE_ULID}",
+                level_entity_id=f"lvl_{_SAMPLE_ULID}",
+                name="Living",
+                function="living",
+                boundary_mode="walls",
+                area_mm2=20_000_000.0,
+                perimeter_mm=18_000.0,
+            )
+        )
+        session.add(
+            RevisionRecord(
+                id=revision_id,
+                org_id=org_id,
+                model_id=design_model_id,
+                number=0,
+                parent_number=None,
+                command_id=f"init-{design_model_id.hex}",
+                command_type="model.init",
+                summary="Init",
+                author_user_id=user_id,
+                author_kind="user",
+                content_hash=f"sha256-{tag}",
+            )
+        )
+        await session.flush()
+        session.add(
+            ChangesetRecord(
+                revision_id=revision_id,
+                org_id=org_id,
+                ops=[],
+                op_count=0,
+                touched_ids=[],
+            )
+        )
+        session.add(
+            SnapshotRecord(
+                revision_id=revision_id,
+                org_id=org_id,
+                document={"schema_version": "1.0.0"},
+                content_hash=f"sha256-{tag}",
+                size_bytes=24,
+            )
+        )
+        session.add(
+            NamedVersionRecord(
+                id=new_uuid7(),
+                org_id=org_id,
+                model_id=design_model_id,
+                revision_id=revision_id,
+                label="Baseline",
+                created_by_user_id=user_id,
             )
         )
         session.add(Job(id=job_id, org_id=org_id, kind="snapshot.write", created_by_user_id=user_id))

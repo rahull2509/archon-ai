@@ -145,6 +145,135 @@ export interface UpdateProjectPayload {
   description?: string | null;
 }
 
+import type { BuildingModel, ChangeSet } from "@archon/cbm-ts";
+
+export interface DesignModelSummary {
+  id: string;
+  org_id: string;
+  project_id: string;
+  model_entity_id: string;
+  name: string;
+  schema_version: string;
+  head_revision: number;
+  content_hash: string;
+  status: string;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface CreateDesignModelPayload {
+  name: string;
+  plot_width_mm?: number;
+  plot_depth_mm?: number;
+  true_north_deg?: number;
+}
+
+export interface ValidationIssueDTO {
+  code: string;
+  severity: "error" | "warning";
+  entity_id: string;
+  message: string;
+  related_ids: string[];
+  source_code?: string | null;
+}
+
+export interface DerivedRoomDTO {
+  room_id: string;
+  level_id: string;
+  area_mm2: number;
+  area_m2: number;
+  perimeter_mm: number;
+  min_width_mm: number;
+  net_outer_ring: number[][];
+  adjacent_room_ids: string[];
+  connected_room_ids: string[];
+}
+
+export interface DerivedPlotDTO {
+  area_mm2: number;
+  area_m2: number;
+  perimeter_mm: number;
+  buildable_area_mm2: number;
+  buildable_area_m2: number;
+  buildable_outer_ring: number[][];
+}
+
+export interface DerivedSummaryDTO {
+  plot: DerivedPlotDTO;
+  rooms: Record<string, DerivedRoomDTO>;
+}
+
+export interface DesignModelStateResponse {
+  summary: DesignModelSummary;
+  document: BuildingModel;
+  derived: DerivedSummaryDTO;
+  validation_issues: ValidationIssueDTO[];
+  can_undo: boolean;
+  can_redo: boolean;
+}
+
+export type DesignCommandType =
+  | "create_level"
+  | "update_level"
+  | "delete_level"
+  | "create_wall"
+  | "create_wall_rectangle"
+  | "move_wall"
+  | "move_joint"
+  | "split_wall"
+  | "merge_walls"
+  | "delete_wall"
+  | "update_wall"
+  | "add_door"
+  | "update_door"
+  | "delete_door"
+  | "add_window"
+  | "update_window"
+  | "delete_window"
+  | "create_room"
+  | "update_room"
+  | "delete_room"
+  | "add_dimension"
+  | "delete_dimension";
+
+export interface ExecuteCommandPayload {
+  command_id: string;
+  type: DesignCommandType;
+  base_revision: number;
+  payload: Record<string, unknown>;
+}
+
+export interface CommandExecutionResponse {
+  revision: number;
+  content_hash: string;
+  changeset: ChangeSet;
+  document: BuildingModel;
+  derived: DerivedSummaryDTO;
+  validation_issues: ValidationIssueDTO[];
+  can_undo: boolean;
+  can_redo: boolean;
+}
+
+export interface RevisionRecordDTO {
+  id: string;
+  number: number;
+  parent_number: number | null;
+  command_id: string;
+  command_type: string;
+  summary: string;
+  author_kind: string;
+  content_hash: string;
+  created_at: string;
+}
+
+export interface NamedVersionDTO {
+  id: string;
+  model_id: string;
+  revision_id: string;
+  label: string;
+  created_at: string;
+}
+
 export interface ProjectMember {
   id: string;
   org_id: string;

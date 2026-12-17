@@ -1,10 +1,16 @@
 import type {
+  CommandExecutionResponse,
+  CreateDesignModelPayload,
   CreateInvitationPayload,
   CreateOrganizationPayload,
   CreateProjectPayload,
+  DesignModelStateResponse,
+  DesignModelSummary,
+  ExecuteCommandPayload,
   Invitation,
   InvitationCreated,
   ListProjectsParams,
+  NamedVersionDTO,
   Organization,
   OrganizationMember,
   ProblemDetails,
@@ -12,6 +18,7 @@ import type {
   Project,
   ProjectListResponse,
   ProjectMember,
+  RevisionRecordDTO,
   RoleCode,
   SwitchOrganizationResponse,
   UpdateOrganizationPayload,
@@ -240,5 +247,76 @@ export class ArchonApiClient {
 
   removeProjectMember(orgId: string, projectId: string, userId: string): Promise<void> {
     return this.request<void>("DELETE", `/v1/orgs/${orgId}/projects/${projectId}/members/${userId}`);
+  }
+
+  // --- Design Models, CAD Commands & Revisions
+  listDesignModels(orgId: string, projectId: string): Promise<DesignModelSummary[]> {
+    return this.request<DesignModelSummary[]>("GET", `/v1/orgs/${orgId}/projects/${projectId}/models`);
+  }
+
+  createDesignModel(
+    orgId: string,
+    projectId: string,
+    payload: CreateDesignModelPayload
+  ): Promise<DesignModelStateResponse> {
+    return this.request<DesignModelStateResponse>(
+      "POST",
+      `/v1/orgs/${orgId}/projects/${projectId}/models`,
+      { body: payload }
+    );
+  }
+
+  getDesignModel(orgId: string, projectId: string, modelId: string): Promise<DesignModelStateResponse> {
+    return this.request<DesignModelStateResponse>(
+      "GET",
+      `/v1/orgs/${orgId}/projects/${projectId}/models/${modelId}`
+    );
+  }
+
+  executeDesignCommand(
+    orgId: string,
+    projectId: string,
+    modelId: string,
+    payload: ExecuteCommandPayload
+  ): Promise<CommandExecutionResponse> {
+    return this.request<CommandExecutionResponse>(
+      "POST",
+      `/v1/orgs/${orgId}/projects/${projectId}/models/${modelId}/commands`,
+      { body: payload }
+    );
+  }
+
+  undoDesignRevision(orgId: string, projectId: string, modelId: string): Promise<CommandExecutionResponse> {
+    return this.request<CommandExecutionResponse>(
+      "POST",
+      `/v1/orgs/${orgId}/projects/${projectId}/models/${modelId}/undo`
+    );
+  }
+
+  redoDesignRevision(orgId: string, projectId: string, modelId: string): Promise<CommandExecutionResponse> {
+    return this.request<CommandExecutionResponse>(
+      "POST",
+      `/v1/orgs/${orgId}/projects/${projectId}/models/${modelId}/redo`
+    );
+  }
+
+  listDesignRevisions(orgId: string, projectId: string, modelId: string): Promise<RevisionRecordDTO[]> {
+    return this.request<RevisionRecordDTO[]>(
+      "GET",
+      `/v1/orgs/${orgId}/projects/${projectId}/models/${modelId}/revisions`
+    );
+  }
+
+  createNamedVersion(
+    orgId: string,
+    projectId: string,
+    modelId: string,
+    label: string
+  ): Promise<NamedVersionDTO> {
+    return this.request<NamedVersionDTO>(
+      "POST",
+      `/v1/orgs/${orgId}/projects/${projectId}/models/${modelId}/named-versions`,
+      { body: { label } }
+    );
   }
 }

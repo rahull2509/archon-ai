@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
+import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ALL_ROLE_CODES, ArchonApiError } from "@archon/api-client";
@@ -21,6 +22,9 @@ export default function ProjectSettingsPage(): React.ReactElement {
   const [description, setDescription] = useState("");
   const [selectedUserId, setSelectedUserId] = useState("");
   const [selectedRole, setSelectedRole] = useState<RoleCode>("architect");
+  const [newModelName, setNewModelName] = useState("");
+  const [plotWidthMm, setPlotWidthMm] = useState(12000);
+  const [plotDepthMm, setPlotDepthMm] = useState(15000);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   const projectQuery = useQuery({
@@ -39,6 +43,12 @@ export default function ProjectSettingsPage(): React.ReactElement {
     queryKey: ["members", activeOrgId],
     queryFn: () => client.listMembers(activeOrgId!),
     enabled: Boolean(activeOrgId),
+  });
+
+  const designModelsQuery = useQuery({
+    queryKey: ["design-models", activeOrgId, projectId],
+    queryFn: () => client.listDesignModels(activeOrgId!, projectId),
+    enabled: Boolean(activeOrgId && projectId),
   });
 
   useEffect(() => {
@@ -107,6 +117,22 @@ export default function ProjectSettingsPage(): React.ReactElement {
     onError,
   });
 
+  const createModelMutation = useMutation({
+    mutationFn: () =>
+      client.createDesignModel(activeOrgId!, projectId, {
+        name: newModelName.trim() || "Main Floor Plan",
+        plot_width_mm: plotWidthMm,
+        plot_depth_mm: plotDepthMm,
+      }),
+    onSuccess: async (res) => {
+      setErrorMsg(null);
+      setNewModelName("");
+      await queryClient.invalidateQueries({ queryKey: ["design-models", activeOrgId, projectId] });
+      router.push(`/studio/${projectId}/${res.summary.id}`);
+    },
+    onError,
+  });
+
   if (!activeOrgId || projectQuery.isLoading) {
     return <Skeleton className="h-64 w-full" />;
   }
@@ -155,6 +181,85 @@ export default function ProjectSettingsPage(): React.ReactElement {
       </div>
 
       {errorMsg && <AlertBanner tone="error" message={errorMsg} />}
+
+      <Card>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 className="text-base font-semibold text-slate-950">2D Architecture Studio Models</h2>
+            <p className="text-xs text-slate-500">
+              Canonical building models backed by deterministic geometry and append-only revisions.
+            </p>
+          </div>
+        </div>
+
+        <div className="mt-4 space-y-2">
+          {designModelsQuery.data && designModelsQuery.data.length > 0 ? (
+            designModelsQuery.data.map((dm) => (
+              <div
+                key={dm.id}
+                className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-slate-200 px-3 py-2.5 text-sm"
+              >
+                <div>
+                  <p className="font-medium text-slate-900">{dm.name}</p>
+                  <p className="font-mono text-xs text-slate-500">
+                    Rev {dm.head_revision} · Schema {dm.schema_version} · {dm.content_hash.slice(0, 10)}
+                  </p>
+                </div>
+                <Link
+                  href={`/studio/${projectId}/${dm.id}`}
+                  className="rounded-md bg-slate-900 px-3 py-1.5 text-xs font-medium text-white hover:bg-slate-800"
+                >
+                  Open 2D Studio
+                </Link>
+              </div>
+            ))
+          ) : (
+            <p className="text-sm text-slate-500">No design models yet. Initialize a plot below to start drafting.</p>
+          )}
+        </div>
+
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            createModelMutation.mutate();
+          }}
+          className="mt-4 grid grid-cols-1 gap-3 border-t border-slate-200 pt-4 sm:grid-cols-4"
+        >
+          <input
+            value={newModelName}
+            onChange={(e) => setNewModelName(e.target.value)}
+            placeholder="Model name (e.g. Option A)"
+            className="rounded-md border border-slate-300 px-3 py-2 text-sm sm:col-span-2"
+          />
+          <input
+            type="number"
+            min={3000}
+            max={200000}
+            step={500}
+            value={plotWidthMm}
+            onChange={(e) => setPlotWidthMm(Number(e.target.value))}
+            aria-label="Plot width in mm"
+            title="Plot width (mm)"
+            className="rounded-md border border-slate-300 px-3 py-2 text-sm"
+          />
+          <div className="flex gap-2">
+            <input
+              type="number"
+              min={3000}
+              max={200000}
+              step={500}
+              value={plotDepthMm}
+              onChange={(e) => setPlotDepthMm(Number(e.target.value))}
+              aria-label="Plot depth in mm"
+              title="Plot depth (mm)"
+              className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm"
+            />
+            <Button type="submit" disabled={createModelMutation.isPending || project.status === "archived"}>
+              {createModelMutation.isPending ? "Creating..." : "New"}
+            </Button>
+          </div>
+        </form>
+      </Card>
 
       <Card>
         <h2 className="text-base font-semibold text-slate-950">Project metadata</h2>

@@ -20,9 +20,9 @@
 | Identity | `GET /v1/me`, `PATCH /v1/me`, `GET /v1/me/sessions` | 1 ✅ |
 | Orgs & RBAC | `POST /v1/orgs`, `GET /v1/orgs`, `GET/PATCH /v1/orgs/{org_id}`, `POST /v1/orgs/{org_id}/switch`, `GET/PATCH/DELETE /v1/orgs/{org_id}/members/{uid}`, `POST/GET/DELETE /v1/orgs/{org_id}/invitations`, `POST /v1/invitations/accept` | 1 ✅ |
 | Projects | `GET/POST /v1/orgs/{org_id}/projects` (cursor pagination, `q`, `status`, `sort_by`, `sort_order`), `GET/PATCH/DELETE /v1/orgs/{org_id}/projects/{project_id}`, `POST .../archive`, `POST .../restore`, `GET/POST/PATCH/DELETE .../members` | 1 ✅ |
-| Models (design options) | `POST /v1/projects/{id}/models`, `GET /v1/models/{id}?revision=` (CBM JSON), `GET /v1/models/{id}/derived` | 1–2 |
-| Commands | `POST /v1/models/{id}/commands`, `POST /v1/models/{id}/undo`, `POST /v1/models/{id}/redo` | 2–3 |
-| Revisions | `GET /v1/models/{id}/revisions`, `GET /v1/revisions/{id}` (ChangeSet), `POST /v1/models/{id}/named-versions`, branches | 1–3 |
+| Models (design options) | `POST /v1/orgs/{org_id}/projects/{project_id}/models`, `GET .../models`, `GET .../models/{model_id}` (CBM JSON + derived geometry + L3/L4 validation issues) | 3 ✅ |
+| Commands | `POST /v1/orgs/{org_id}/projects/{project_id}/models/{model_id}/commands`, `POST .../undo`, `POST .../redo` | 3 ✅ |
+| Revisions | `GET /v1/orgs/{org_id}/projects/{project_id}/models/{model_id}/revisions`, `POST .../named-versions` | 3 ✅ |
 | Validation | `POST /v1/models/{id}/validate` → report (integrity + geometry) | 2 |
 | AI | `POST /v1/models/{id}/ai/runs` (brief or chat turn), `GET /v1/ai/runs/{id}`, `POST /v1/ai/proposals/{id}/accept|reject` | 5 |
 | Analysis | `POST /v1/models/{id}/analyses` (daylight/ventilation/energy) → job | 6 |

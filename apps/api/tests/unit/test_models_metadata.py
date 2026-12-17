@@ -11,6 +11,12 @@ MIGRATION_0001 = (
     / "versions"
     / "20261216_0001_initial_core_schemas_and_rls.py"
 )
+MIGRATION_0003 = (
+    Path(__file__).resolve().parents[2]
+    / "alembic"
+    / "versions"
+    / "20261217_0003_design_models_and_revisions.py"
+)
 
 
 def test_all_core_schemas_and_rls_tables_registered() -> None:
@@ -54,10 +60,17 @@ def test_project_child_tables_have_composite_org_foreign_keys() -> None:
         assert any("org_id" in fk.column_keys for fk in composite_fks)
 
 
-def test_migration_0001_rls_tables_match_registry() -> None:
-    spec = importlib.util.spec_from_file_location("mig0001", MIGRATION_0001)
-    assert spec is not None
-    assert spec.loader is not None
-    mod = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(mod)
-    assert tuple(mod.RLS_TABLES) == TENANT_RLS_TABLES
+def test_migration_0001_and_0003_rls_tables_match_registry() -> None:
+    s1 = importlib.util.spec_from_file_location("mig0001", MIGRATION_0001)
+    assert s1 is not None
+    assert s1.loader is not None
+    m1 = importlib.util.module_from_spec(s1)
+    s1.loader.exec_module(m1)
+
+    s3 = importlib.util.spec_from_file_location("mig0003", MIGRATION_0003)
+    assert s3 is not None
+    assert s3.loader is not None
+    m3 = importlib.util.module_from_spec(s3)
+    s3.loader.exec_module(m3)
+
+    assert set(m1.RLS_TABLES) | set(m3.DESIGN_RLS_TABLES) == set(TENANT_RLS_TABLES)

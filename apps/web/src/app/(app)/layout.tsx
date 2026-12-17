@@ -76,6 +76,10 @@ export default function AppShellLayout({
     );
   }
 
+  if (pathname.startsWith("/studio")) {
+    return <ErrorBoundary>{children}</ErrorBoundary>;
+  }
+
   const navItems = [
     { href: "/dashboard", label: "Projects" },
     { href: "/settings/organization", label: "Organization" },
