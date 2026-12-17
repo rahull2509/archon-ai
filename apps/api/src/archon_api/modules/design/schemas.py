@@ -111,6 +111,18 @@ CommandType = Literal[
     "delete_room",
     "add_dimension",
     "delete_dimension",
+    "add_furniture",
+    "update_furniture",
+    "delete_furniture",
+    "add_roof",
+    "update_roof",
+    "delete_roof",
+    "add_slab",
+    "delete_slab",
+    "add_staircase",
+    "delete_staircase",
+    "add_material",
+    "update_material",
 ]
 
 

@@ -24,6 +24,7 @@ from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker
 from archon_api.core.db.models_registry import TENANT_RLS_TABLES
 from archon_api.core.db.tenancy import TenantContext, tenant_transaction, unscoped_transaction
 from archon_api.core.ids import new_uuid7
+from archon_api.modules.ai.models import AIProposal, AIRun, AIToolInvocation
 from archon_api.modules.audit.api import record_audit_event
 from archon_api.modules.design.models import (
     ChangesetRecord,
@@ -88,7 +89,8 @@ async def test_pg_catalog_proves_force_rls_on_all_tenant_tables(migrator_engine:
                         FROM information_schema.columns
                         WHERE column_name = 'org_id'
                           AND table_schema IN (
-                              'identity', 'tenancy', 'project', 'design', 'revision', 'platform', 'audit'
+                              'identity', 'tenancy', 'project', 'design',
+                              'revision', 'ai', 'platform', 'audit'
                           )
                           AND table_name NOT LIKE 'events_%'
                         """
@@ -121,6 +123,7 @@ async def _seed_tenant(
     idem_id = new_uuid7()
     design_model_id = new_uuid7()
     revision_id = new_uuid7()
+    ai_run_id = new_uuid7()
 
     ctx = TenantContext(org_id=org_id, user_id=user_id)
     async with tenant_transaction(session_factory, ctx) as session:
@@ -297,6 +300,58 @@ async def _seed_tenant(
                 revision_id=revision_id,
                 label="Baseline",
                 created_by_user_id=user_id,
+            )
+        )
+        session.add(
+            AIRun(
+                id=ai_run_id,
+                org_id=org_id,
+                project_id=project_id,
+                model_id=design_model_id,
+                user_id=user_id,
+                prompt=f"Generate house {tag}",
+                intent="generate",
+                status="awaiting_approval",
+                provider="deterministic",
+                model_name="archon-deterministic-v1",
+                summary="Generated",
+                advisory_notice="Advisory only",
+            )
+        )
+        await session.flush()
+        session.add(
+            AIToolInvocation(
+                id=new_uuid7(),
+                org_id=org_id,
+                run_id=ai_run_id,
+                step_id="s1",
+                tool_name="analyze_plot",
+                tool_version=1,
+                args={},
+                result_summary={"area_m2": 300},
+                status="ok",
+                permission_decision="allowed",
+                latency_ms=1.2,
+            )
+        )
+        session.add(
+            AIProposal(
+                id=new_uuid7(),
+                org_id=org_id,
+                run_id=ai_run_id,
+                model_id=design_model_id,
+                base_revision=0,
+                proposal_key="opt-a",
+                title="Option A",
+                strategy="balanced_compact",
+                seed=42,
+                rationale="Compact plan",
+                advisory_notice="Advisory only",
+                metrics={"overall_score": 88.0},
+                rooms=[],
+                changeset={"changeset_id": "c1", "base_revision": 0, "summary": "x", "ops": []},
+                validation_issues=[],
+                status="pending",
             )
         )
         session.add(Job(id=job_id, org_id=org_id, kind="snapshot.write", created_by_user_id=user_id))

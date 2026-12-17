@@ -1,7 +1,8 @@
-import type { CadTool } from "./studio-store";
+import type { CadTool, ViewMode } from "./studio-store";
 
 export type ShortcutAction =
   | { type: "tool"; tool: CadTool }
+  | { type: "view_mode"; mode: ViewMode }
   | { type: "undo" }
   | { type: "redo" }
   | { type: "fit" }
@@ -16,6 +17,7 @@ const TOOL_KEY_MAP: Record<string, CadTool> = {
   r: "room",
   d: "door",
   n: "window",
+  u: "furniture",
   t: "dimension",
   m: "measure",
   s: "split",
@@ -48,6 +50,9 @@ export function resolveStudioShortcut(evt: {
 
   if (evt.key === "Escape") return { type: "escape" };
   if (evt.key === "Delete" || evt.key === "Backspace") return { type: "delete_selected" };
+  if (evt.key === "1") return { type: "view_mode", mode: "2d" };
+  if (evt.key === "2") return { type: "view_mode", mode: "3d" };
+  if (evt.key === "3") return { type: "view_mode", mode: "split" };
   if (lower === "f") return { type: "fit" };
   if (lower === "o") return { type: "toggle_ortho" };
 

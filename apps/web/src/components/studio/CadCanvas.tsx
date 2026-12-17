@@ -15,6 +15,7 @@ import {
   wallQuadPoints,
 } from "@archon/cbm-ts";
 import type { DesignCommandType } from "@archon/api-client";
+import { FURNITURE_CATALOG } from "@archon/engine-3d";
 import { useStudioStore } from "@/lib/studio-store";
 
 export interface CadCanvasHandle {
@@ -31,7 +32,7 @@ interface ContextMenuState {
   screenX: number;
   screenY: number;
   entityId: string;
-  entityKind: "wall" | "door" | "window" | "room" | "dimension";
+  entityKind: "wall" | "door" | "window" | "room" | "dimension" | "furniture";
 }
 
 export const CadCanvas = forwardRef<CadCanvasHandle, CadCanvasProps>(function CadCanvas(
@@ -52,6 +53,7 @@ export const CadCanvas = forwardRef<CadCanvasHandle, CadCanvasProps>(function Ca
   const displayUnit = useStudioStore((s) => s.displayUnit);
   const defaultWallThicknessMm = useStudioStore((s) => s.defaultWallThicknessMm);
   const defaultWallKind = useStudioStore((s) => s.defaultWallKind);
+  const activeFurnitureKey = useStudioStore((s) => s.activeFurnitureKey);
   const editorTheme = useStudioStore((s) => s.editorTheme);
   const viewport = useStudioStore((s) => s.viewport);
   const setViewport = useStudioStore((s) => s.setViewport);
@@ -387,6 +389,18 @@ export const CadCanvas = forwardRef<CadCanvasHandle, CadCanvasProps>(function Ca
           width_mm: activeTool === "door" ? 900 : 1200,
         });
       }
+      return;
+    }
+
+    if (activeTool === "furniture") {
+      const entry = FURNITURE_CATALOG.find((c) => c.key === activeFurnitureKey) ?? FURNITURE_CATALOG[0]!;
+      onCommand("add_furniture", {
+        level_id: activeLevelId,
+        catalog_key: entry.key,
+        position: pt,
+        rotation_deg: 0,
+        size: entry.defaultSize,
+      });
       return;
     }
 
@@ -730,6 +744,50 @@ export const CadCanvas = forwardRef<CadCanvasHandle, CadCanvasProps>(function Ca
                   </Group>
                 );
               })}
+            {/* Furniture 2D footprints synced with 3D */}
+            {Object.values(model.furniture)
+              .filter((f) => f.level_id === activeLevelId)
+              .map((item) => {
+                const isSelected = selectedIds.includes(item.id);
+                const wPx = item.size.width_mm * viewport.scale;
+                const dPx = item.size.depth_mm * viewport.scale;
+                return (
+                  <Group
+                    key={item.id}
+                    x={w2sX(item.position.x)}
+                    y={w2sY(item.position.y)}
+                    rotation={-item.rotation_deg}
+                    onClick={() => {
+                      if (activeTool === "erase") {
+                        onCommand("delete_furniture", { furniture_id: item.id });
+                      } else if (activeTool === "select") {
+                        setSelectedIds([item.id]);
+                      }
+                    }}
+                    onContextMenu={(e) => openEntityContextMenu(e, item.id, "furniture")}
+                  >
+                    <Rect
+                      x={-wPx / 2}
+                      y={-dPx / 2}
+                      width={wPx}
+                      height={dPx}
+                      fill={isSelected ? "rgba(59,130,246,0.35)" : "rgba(148,163,184,0.22)"}
+                      stroke={isSelected ? "#3b82f6" : "#94a3b8"}
+                      strokeWidth={isSelected ? 2 : 1}
+                      cornerRadius={2}
+                    />
+                    <Text
+                      x={-wPx / 2}
+                      y={-6}
+                      width={wPx}
+                      align="center"
+                      text={item.catalog_key.replace(/_/g, " ")}
+                      fontSize={9}
+                      fill={palette.roomText}
+                    />
+                  </Group>
+                );
+              })}
           </Layer>
         )}
 
@@ -941,6 +999,7 @@ export const CadCanvas = forwardRef<CadCanvasHandle, CadCanvasProps>(function Ca
                 window: ["delete_window", "window_id"],
                 room: ["delete_room", "room_id"],
                 dimension: ["delete_dimension", "dimension_id"],
+                furniture: ["delete_furniture", "furniture_id"],
               };
               const [cmd, key] = map[contextMenu.entityKind];
               onCommand(cmd, { [key]: contextMenu.entityId });

@@ -5,6 +5,7 @@ from __future__ import annotations
 from sqlalchemy import MetaData
 
 from archon_api.core.db.base import Base
+from archon_api.modules.ai import models as _ai_models
 from archon_api.modules.audit import models as _audit_models
 from archon_api.modules.design import models as _design_models
 from archon_api.modules.identity import models as _identity_models
@@ -18,6 +19,7 @@ REGISTERED_MODEL_MODULES = (
     _tenancy_models,
     _project_models,
     _design_models,
+    _ai_models,
     _platform_models,
     _audit_models,
 )
@@ -43,6 +45,9 @@ TENANT_RLS_TABLES: tuple[tuple[str, str, str], ...] = (
     ("revision", "changesets", "org_id"),
     ("revision", "snapshots", "org_id"),
     ("revision", "named_versions", "org_id"),
+    ("ai", "runs", "org_id"),
+    ("ai", "tool_invocations", "org_id"),
+    ("ai", "proposals", "org_id"),
     ("platform", "jobs", "org_id"),
     ("platform", "outbox", "org_id"),
     ("platform", "idempotency_keys", "org_id"),

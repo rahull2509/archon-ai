@@ -2,7 +2,7 @@
 
 import React, { useState } from "react";
 import Link from "next/link";
-import { useStudioStore } from "@/lib/studio-store";
+import { useStudioStore, type ViewMode } from "@/lib/studio-store";
 
 interface StudioToolbarProps {
   projectId: string;
@@ -44,6 +44,8 @@ export function StudioToolbar({
   const toggleHistory = useStudioStore((s) => s.toggleHistory);
   const showCopilot = useStudioStore((s) => s.showCopilot);
   const toggleCopilot = useStudioStore((s) => s.toggleCopilot);
+  const viewMode = useStudioStore((s) => s.viewMode);
+  const setViewMode = useStudioStore((s) => s.setViewMode);
 
   const [exportOpen, setExportOpen] = useState(false);
   const [versionOpen, setVersionOpen] = useState(false);
@@ -227,8 +229,38 @@ export function StudioToolbar({
         </button>
       </div>
 
-      {/* Right: Theme, History, Copilot & Export */}
+      {/* Right: 2D/3D/Split Switcher, Theme, History, Copilot & Export */}
       <div className="flex items-center gap-1.5">
+        <div
+          className={`flex items-center rounded p-0.5 ${dark ? "bg-slate-800" : "bg-slate-100"}`}
+          role="group"
+          aria-label="Viewport mode"
+        >
+          {(
+            [
+              { id: "2d", label: "2D", hint: "1" },
+              { id: "3d", label: "3D", hint: "2" },
+              { id: "split", label: "Split", hint: "3" },
+            ] as Array<{ id: ViewMode; label: string; hint: string }>
+          ).map((vm) => (
+            <button
+              key={vm.id}
+              type="button"
+              onClick={() => setViewMode(vm.id)}
+              title={`${vm.label} view (${vm.hint})`}
+              className={`rounded px-2 py-0.5 text-xs font-medium ${
+                viewMode === vm.id
+                  ? "bg-blue-600 text-white"
+                  : dark
+                    ? "text-slate-300 hover:text-white"
+                    : "text-slate-600 hover:text-slate-900"
+              }`}
+            >
+              {vm.label}
+            </button>
+          ))}
+        </div>
+
         <button type="button" className={btnCls} onClick={toggleTheme} title="Toggle dark/light editor theme">
           {dark ? "Light" : "Dark"}
         </button>

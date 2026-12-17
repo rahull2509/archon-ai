@@ -37,6 +37,8 @@ jobs:
         run: uv run pytest packages/cbm/tests --cov=archon_cbm --cov-report=term-missing --cov-fail-under=90
       - name: Geometry kernel tests, Hypothesis invariants & benchmarks (coverage >= 85%)
         run: uv run pytest packages/geometry/tests --cov=archon_geometry --cov-report=term-missing --cov-fail-under=85
+      - name: AI Architect E1-E5 deterministic evaluation suite (coverage >= 80%)
+        run: uv run pytest packages/ai/tests --cov=archon_ai --cov-report=term-missing --cov-fail-under=80
       - name: API unit tests
         run: uv run pytest apps/api/tests/unit -v
       - name: CBM JSON Schema drift

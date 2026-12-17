@@ -4,6 +4,10 @@ import { create } from "zustand";
 import type { BuildingModel, Point2D, SnapResult, SnapSettings } from "@archon/cbm-ts";
 import type { DerivedSummaryDTO, ValidationIssueDTO } from "@archon/api-client";
 
+export type ViewMode = "2d" | "3d" | "split";
+export type FloorDisplayMode = "all" | "up_to_active" | "active_only";
+export type CameraPreset = "perspective" | "top" | "front" | "side" | "walk";
+
 export type CadTool =
   | "select"
   | "wall"
@@ -11,6 +15,7 @@ export type CadTool =
   | "room"
   | "door"
   | "window"
+  | "furniture"
   | "dimension"
   | "measure"
   | "split"
@@ -55,6 +60,16 @@ export interface StudioState {
   showHistory: boolean;
   showCopilot: boolean;
 
+  viewMode: ViewMode;
+  floorDisplayMode: FloorDisplayMode;
+  showCeilings3D: boolean;
+  showRoofs3D: boolean;
+  showFurniture3D: boolean;
+  cameraPreset: CameraPreset;
+  cameraFitTick: number;
+  sunHour: number;
+  activeFurnitureKey: string;
+
   viewport: StudioViewport;
   cursorWorld: Point2D;
   activeSnap: SnapResult | null;
@@ -79,6 +94,15 @@ export interface StudioState {
   toggleTheme: () => void;
   toggleHistory: () => void;
   toggleCopilot: () => void;
+  setViewMode: (mode: ViewMode) => void;
+  setFloorDisplayMode: (mode: FloorDisplayMode) => void;
+  toggleCeilings3D: () => void;
+  toggleRoofs3D: () => void;
+  toggleFurniture3D: () => void;
+  setCameraPreset: (preset: CameraPreset) => void;
+  triggerCameraFit: () => void;
+  setSunHour: (hour: number) => void;
+  setActiveFurnitureKey: (key: string) => void;
   setViewport: (vp: StudioViewport) => void;
   setCursor: (world: Point2D, snap: SnapResult | null) => void;
   setNumericInput: (value: string) => void;
@@ -122,6 +146,16 @@ export const useStudioStore = create<StudioState>((set) => ({
   showHistory: false,
   showCopilot: false,
 
+  viewMode: "2d",
+  floorDisplayMode: "all",
+  showCeilings3D: false,
+  showRoofs3D: true,
+  showFurniture3D: true,
+  cameraPreset: "perspective",
+  cameraFitTick: 0,
+  sunHour: 13.5,
+  activeFurnitureKey: "sofa_3seat",
+
   viewport: { scale: 0.035, offsetX: 120, offsetY: 720 },
   cursorWorld: { x: 0, y: 0 },
   activeSnap: null,
@@ -159,6 +193,15 @@ export const useStudioStore = create<StudioState>((set) => ({
   toggleTheme: () => set((s) => ({ editorTheme: s.editorTheme === "dark" ? "light" : "dark" })),
   toggleHistory: () => set((s) => ({ showHistory: !s.showHistory })),
   toggleCopilot: () => set((s) => ({ showCopilot: !s.showCopilot })),
+  setViewMode: (viewMode) => set({ viewMode }),
+  setFloorDisplayMode: (floorDisplayMode) => set({ floorDisplayMode }),
+  toggleCeilings3D: () => set((s) => ({ showCeilings3D: !s.showCeilings3D })),
+  toggleRoofs3D: () => set((s) => ({ showRoofs3D: !s.showRoofs3D })),
+  toggleFurniture3D: () => set((s) => ({ showFurniture3D: !s.showFurniture3D })),
+  setCameraPreset: (cameraPreset) => set((s) => ({ cameraPreset, cameraFitTick: s.cameraFitTick + 1 })),
+  triggerCameraFit: () => set((s) => ({ cameraFitTick: s.cameraFitTick + 1 })),
+  setSunHour: (sunHour) => set({ sunHour: Math.max(6, Math.min(19, sunHour)) }),
+  setActiveFurnitureKey: (activeFurnitureKey) => set({ activeFurnitureKey }),
   setViewport: (viewport) => set({ viewport }),
   setCursor: (cursorWorld, activeSnap) => set({ cursorWorld, activeSnap }),
   setNumericInput: (numericInput) => set({ numericInput }),

@@ -8,21 +8,31 @@ from archon_api.core.errors import BadRequestError, ValidationProblemError
 from archon_api.modules.design.schemas import CommandType
 from archon_cbm import BuildingModel, ChangeSet, EntityKind, apply_changeset, make_changeset, new_id
 from archon_cbm.entities import (
+    Appearance,
     Dimension,
     DimensionKind,
     Door,
     DoorKind,
+    FurnitureItem,
     JointAnchor,
     Level,
+    Material,
+    MaterialCategory,
     PointAnchor,
+    Roof,
+    RoofKind,
     RoomBoundaryMode,
     RoomFunction,
     Side,
+    Slab,
+    SlabKind,
+    Staircase,
+    StairKind,
     WallKind,
     Window,
     WindowKind,
 )
-from archon_cbm.primitives import Point2D, Polygon2D
+from archon_cbm.primitives import Point2D, Polygon2D, Polyline2D, Size3D
 from archon_geometry import (
     GeometryOperationError,
     create_room,
@@ -271,7 +281,7 @@ def _plan_room(model: BuildingModel, action: str, payload: dict[str, Any], comma
     if rid not in rooms:
         raise BadRequestError(f"Room {rid!r} not found.", code="ROOM_NOT_FOUND")
     if action == "update":
-        for field in ("name", "function"):
+        for field in ("name", "function", "floor_finish_id", "wall_finish_id", "ceiling_finish_id"):
             if field in payload:
                 rooms[rid][field] = payload[field]
         summary = f"Update room {rid}"
@@ -284,6 +294,210 @@ def _plan_room(model: BuildingModel, action: str, payload: dict[str, Any], comma
         changeset_id=command_id,
         summary=summary,
         command_type=f"{action}_room",
+    )
+
+
+def _plan_furniture(model: BuildingModel, action: str, payload: dict[str, Any], command_id: str) -> ChangeSet:
+    items = {k: v.model_dump(mode="json") for k, v in model.furniture.items()}
+    if action == "add":
+        fid = new_id(EntityKind.FURNITURE)
+        raw_size = payload.get("size") or {}
+        item = FurnitureItem(
+            id=fid,
+            level_id=str(payload["level_id"]),
+            room_id=str(payload["room_id"]) if payload.get("room_id") else None,
+            catalog_key=str(payload["catalog_key"]),
+            position=_pt(payload["position"]),
+            rotation_deg=float(payload.get("rotation_deg", 0.0)) % 360.0,
+            size=Size3D(
+                width_mm=int(raw_size.get("width_mm", payload.get("width_mm", 1200))),
+                depth_mm=int(raw_size.get("depth_mm", payload.get("depth_mm", 800))),
+                height_mm=int(raw_size.get("height_mm", payload.get("height_mm", 800))),
+            ),
+            elevation_offset_mm=int(payload.get("elevation_offset_mm", 0)),
+        )
+        items[fid] = item.model_dump(mode="json")
+        summary = f"Add furniture {item.catalog_key} ({fid})"
+    else:
+        fid = str(payload["furniture_id"])
+        if fid not in items:
+            raise BadRequestError(f"Furniture {fid!r} not found.", code="FURNITURE_NOT_FOUND")
+        if action == "update":
+            if "position" in payload:
+                p = _pt(payload["position"])
+                items[fid]["position"] = {"x": p.x, "y": p.y}
+            if "rotation_deg" in payload:
+                items[fid]["rotation_deg"] = float(payload["rotation_deg"]) % 360.0
+            if "elevation_offset_mm" in payload:
+                items[fid]["elevation_offset_mm"] = int(payload["elevation_offset_mm"])
+            if "size" in payload and isinstance(payload["size"], dict):
+                s = payload["size"]
+                items[fid]["size"] = {
+                    "width_mm": int(s["width_mm"]),
+                    "depth_mm": int(s["depth_mm"]),
+                    "height_mm": int(s["height_mm"]),
+                }
+            summary = f"Update furniture {fid}"
+        else:
+            del items[fid]
+            summary = f"Delete furniture {fid}"
+    return make_changeset(
+        model,
+        _rebuild(model, furniture=items),
+        changeset_id=command_id,
+        summary=summary,
+        command_type=f"{action}_furniture",
+    )
+
+
+def _plan_roof(model: BuildingModel, action: str, payload: dict[str, Any], command_id: str) -> ChangeSet:
+    roofs = {k: v.model_dump(mode="json") for k, v in model.roofs.items()}
+    if action == "add":
+        rid = new_id(EntityKind.ROOF)
+        kind = RoofKind(payload.get("kind", "flat"))
+        slope_deg = float(payload.get("slope_deg", 0.0 if kind is RoofKind.FLAT else 22.0))
+        ridge_deg = (
+            float(payload["ridge_direction_deg"]) % 360.0
+            if payload.get("ridge_direction_deg") is not None
+            else (0.0 if kind in (RoofKind.GABLE, RoofKind.SHED) else None)
+        )
+        boundary = Polygon2D.from_coords([(int(p["x"]), int(p["y"])) for p in payload["boundary"]])
+        roof = Roof(
+            id=rid,
+            level_id=str(payload["level_id"]),
+            kind=kind,
+            boundary=boundary,
+            slope_deg=slope_deg,
+            ridge_direction_deg=ridge_deg,
+            overhang_mm=int(payload.get("overhang_mm", 400)),
+            thickness_mm=int(payload.get("thickness_mm", 220)),
+            material_id=str(payload["material_id"]) if payload.get("material_id") else None,
+        )
+        roofs[rid] = roof.model_dump(mode="json")
+        summary = f"Add {kind.value} roof ({rid})"
+    else:
+        rid = str(payload["roof_id"])
+        if rid not in roofs:
+            raise BadRequestError(f"Roof {rid!r} not found.", code="ROOF_NOT_FOUND")
+        if action == "update":
+            for field in (
+                "kind",
+                "slope_deg",
+                "ridge_direction_deg",
+                "overhang_mm",
+                "thickness_mm",
+                "material_id",
+            ):
+                if field in payload:
+                    roofs[rid][field] = payload[field]
+            summary = f"Update roof {rid}"
+        else:
+            del roofs[rid]
+            summary = f"Delete roof {rid}"
+    return make_changeset(
+        model,
+        _rebuild(model, roofs=roofs),
+        changeset_id=command_id,
+        summary=summary,
+        command_type=f"{action}_roof",
+    )
+
+
+def _plan_slab(model: BuildingModel, action: str, payload: dict[str, Any], command_id: str) -> ChangeSet:
+    slabs = {k: v.model_dump(mode="json") for k, v in model.slabs.items()}
+    if action == "add":
+        sid = new_id(EntityKind.SLAB)
+        boundary = Polygon2D.from_coords([(int(p["x"]), int(p["y"])) for p in payload["boundary"]])
+        slab = Slab(
+            id=sid,
+            level_id=str(payload["level_id"]),
+            kind=SlabKind(payload.get("kind", "floor")),
+            boundary=boundary,
+            thickness_mm=int(payload.get("thickness_mm", 200)),
+            top_offset_mm=int(payload.get("top_offset_mm", 0)),
+            material_id=str(payload["material_id"]) if payload.get("material_id") else None,
+        )
+        slabs[sid] = slab.model_dump(mode="json")
+        summary = f"Add {slab.kind.value} slab ({sid})"
+    else:
+        sid = str(payload["slab_id"])
+        if sid not in slabs:
+            raise BadRequestError(f"Slab {sid!r} not found.", code="SLAB_NOT_FOUND")
+        del slabs[sid]
+        summary = f"Delete slab {sid}"
+    return make_changeset(
+        model,
+        _rebuild(model, slabs=slabs),
+        changeset_id=command_id,
+        summary=summary,
+        command_type=f"{action}_slab",
+    )
+
+
+def _plan_staircase(model: BuildingModel, action: str, payload: dict[str, Any], command_id: str) -> ChangeSet:
+    stairs = {k: v.model_dump(mode="json") for k, v in model.staircases.items()}
+    if action == "add":
+        sid = new_id(EntityKind.STAIRCASE)
+        pts = [Point2D(x=int(p["x"]), y=int(p["y"])) for p in payload["walkline"]]
+        stair = Staircase(
+            id=sid,
+            base_level_id=str(payload["base_level_id"]),
+            top_level_id=str(payload["top_level_id"]),
+            kind=StairKind(payload.get("kind", "straight")),
+            walkline=Polyline2D(points=pts),
+            width_mm=int(payload.get("width_mm", 1100)),
+            riser_count=int(payload.get("riser_count", 16)),
+            tread_depth_mm=int(payload.get("tread_depth_mm", 280)),
+        )
+        stairs[sid] = stair.model_dump(mode="json")
+        summary = f"Add {stair.kind.value} staircase ({sid})"
+    else:
+        sid = str(payload["staircase_id"])
+        if sid not in stairs:
+            raise BadRequestError(f"Staircase {sid!r} not found.", code="STAIRCASE_NOT_FOUND")
+        del stairs[sid]
+        summary = f"Delete staircase {sid}"
+    return make_changeset(
+        model,
+        _rebuild(model, staircases=stairs),
+        changeset_id=command_id,
+        summary=summary,
+        command_type=f"{action}_staircase",
+    )
+
+
+def _plan_material(model: BuildingModel, action: str, payload: dict[str, Any], command_id: str) -> ChangeSet:
+    mats = {k: v.model_dump(mode="json") for k, v in model.materials.items()}
+    if action == "add":
+        mid = new_id(EntityKind.MATERIAL)
+        app_raw = payload.get("appearance") or {}
+        mat = Material(
+            id=mid,
+            name=str(payload["name"]),
+            category=MaterialCategory(payload.get("category", "other")),
+            appearance=Appearance(
+                base_color=str(app_raw.get("base_color", "#BFBFBF")),
+                roughness=float(app_raw.get("roughness", 0.8)),
+                metalness=float(app_raw.get("metalness", 0.0)),
+            ),
+        )
+        mats[mid] = mat.model_dump(mode="json")
+        summary = f"Add material {mat.name}"
+    else:
+        mid = str(payload["material_id"])
+        if mid not in mats:
+            raise BadRequestError(f"Material {mid!r} not found.", code="MATERIAL_NOT_FOUND")
+        if "name" in payload:
+            mats[mid]["name"] = str(payload["name"])
+        if "appearance" in payload and isinstance(payload["appearance"], dict):
+            mats[mid]["appearance"].update(payload["appearance"])
+        summary = f"Update material {mid}"
+    return make_changeset(
+        model,
+        _rebuild(model, materials=mats),
+        changeset_id=command_id,
+        summary=summary,
+        command_type=f"{action}_material",
     )
 
 
@@ -355,6 +569,18 @@ def _dispatch_command(
         "delete_room": lambda: _plan_room(model, "delete", payload, command_id),
         "add_dimension": lambda: _plan_dimension(model, "add", payload, command_id),
         "delete_dimension": lambda: _plan_dimension(model, "delete", payload, command_id),
+        "add_furniture": lambda: _plan_furniture(model, "add", payload, command_id),
+        "update_furniture": lambda: _plan_furniture(model, "update", payload, command_id),
+        "delete_furniture": lambda: _plan_furniture(model, "delete", payload, command_id),
+        "add_roof": lambda: _plan_roof(model, "add", payload, command_id),
+        "update_roof": lambda: _plan_roof(model, "update", payload, command_id),
+        "delete_roof": lambda: _plan_roof(model, "delete", payload, command_id),
+        "add_slab": lambda: _plan_slab(model, "add", payload, command_id),
+        "delete_slab": lambda: _plan_slab(model, "delete", payload, command_id),
+        "add_staircase": lambda: _plan_staircase(model, "add", payload, command_id),
+        "delete_staircase": lambda: _plan_staircase(model, "delete", payload, command_id),
+        "add_material": lambda: _plan_material(model, "add", payload, command_id),
+        "update_material": lambda: _plan_material(model, "update", payload, command_id),
     }
     res: ChangeSet = handlers[command_type]()
     return res

@@ -5,6 +5,7 @@ description = "ARCHON AI FastAPI modular monolith backend."
 requires-python = ">=3.12"
 dependencies = [
     "alembic>=1.14,<2",
+    "archon-ai",
     "archon-cbm",
     "archon-geometry",
     "asyncpg>=0.30,<1",

@@ -72,3 +72,15 @@ On the audit machine WDAC blocks mypyc-compiled mypy and `.exe` shims. Local che
 **Options:** (a) disable RLS on `tenancy.*`; (b) use a `BYPASSRLS` role for discovery; (c) add narrow `FOR SELECT` RLS policies gated on `platform.current_org_id() IS NULL` + verified `platform.current_user_id()` / `app.invitation_token_hash`.
 **Decision:** (c) in migration `20261216_0002`.
 **Consequences:** Zero `BYPASSRLS` roles; org-scoped transactions (`app.org_id` set) remain strictly isolated to that single tenant; unscoped requests with no `app.user_id` still fail closed (0 rows); write policies continue to require `org_id = platform.current_org_id()`.
+
+### D-017 · 2026-12-17 · Accepted — Headless parametric 3D mesh package (`@archon/engine-3d`) + right-handed mm→m transform
+**Context:** Phase 4 requires Three.js / React Three Fiber 3D building visualization synchronized with the 2D Konva editor from the single Canonical Building Model (CBM).
+**Options:** (a) construct meshes directly inside R3F components; (b) generate 3D meshes server-side and stream glTF on every click; (c) pure headless TypeScript package `@archon/engine-3d` (depending only on `three` and `@archon/cbm-ts`) with content-addressed incremental `BufferGeometry` caching (`updateScene3DCache`) rendered by a thin R3F `Viewport3D` layer.
+**Decision:** (c), using the right-handed coordinate map `(x_mm, y_mm, z_mm) -> (x_mm / 1000, z_mm / 1000, -y_mm / 1000)` (`det = +1`, preserving east/+X, up/+Y, north/-Z) and deterministic multi-part parametric furniture presets rather than fragile external CDN glTF URLs.
+**Consequences:** Full Vitest headless verification of wall opening cutouts, slab elevations, all 4 roof kinds (`flat`/`shed`/`gable`/`hip`), staircases, furniture, and incremental mesh reuse (< 100 ms gate); zero GPU memory leaks via explicit disposal; instantaneous 2D/3D/Split selection and edit synchronization.
+
+### D-018 · 2026-12-17 · Accepted — Lazy OR-Tools CP-SAT primary solver with deterministic BSP fallback
+**Context:** Google OR-Tools CP-SAT (`ortools>=9.11`) is the primary deterministic layout solver (D-014) on Linux/Docker/CI, but WDAC on restricted Windows workstations blocks unsigned native `ortools` DLLs (`WinError 4551`) at import time.
+**Options:** (a) eager module-level `import ortools` (breaks all local imports/tests on WDAC Windows); (b) drop OR-Tools completely; (c) lazy-import `ortools.sat.python.cp_model` inside `solve_layout_boxes` with a pure-Python deterministic 100 mm-grid recursive BSP dissection fallback triggered only on `(ImportError, OSError)`.
+**Decision:** (c).
+**Consequences:** Linux containers & GitHub Actions execute native OR-Tools CP-SAT; WDAC-restricted Windows workstations run the entire FastAPI server, tool registry, orchestrator, and E1–E5 evaluation suite cleanly with 100% deterministic, zero-overlap, planar-valid CBM floor plans.

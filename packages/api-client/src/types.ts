@@ -234,7 +234,19 @@ export type DesignCommandType =
   | "update_room"
   | "delete_room"
   | "add_dimension"
-  | "delete_dimension";
+  | "delete_dimension"
+  | "add_furniture"
+  | "update_furniture"
+  | "delete_furniture"
+  | "add_roof"
+  | "update_roof"
+  | "delete_roof"
+  | "add_slab"
+  | "delete_slab"
+  | "add_staircase"
+  | "delete_staircase"
+  | "add_material"
+  | "update_material";
 
 export interface ExecuteCommandPayload {
   command_id: string;
@@ -272,6 +284,99 @@ export interface NamedVersionDTO {
   revision_id: string;
   label: string;
   created_at: string;
+}
+
+export interface CreateAIRunPayload {
+  prompt: string;
+  active_level_id?: string | null;
+  num_candidates?: number;
+  seed?: number;
+}
+
+export interface AIToolInvocationDTO {
+  id: string;
+  step_id: string;
+  tool_name: string;
+  tool_version: number;
+  args: Record<string, unknown>;
+  result_summary: Record<string, unknown>;
+  status: string;
+  permission_decision: string;
+  latency_ms: number;
+  created_at: string;
+}
+
+export interface SolvedRoomBoxDTO {
+  name: string;
+  function: string;
+  zone: string;
+  x_mm: number;
+  y_mm: number;
+  width_mm: number;
+  depth_mm: number;
+  target_area_m2: number;
+}
+
+export interface AIProposalMetricsDTO {
+  geometry_valid: boolean;
+  error_count: number;
+  warning_count: number;
+  room_count: number;
+  total_net_area_m2: number;
+  footprint_area_m2: number;
+  compactness_ratio: number;
+  area_accuracy_score: number;
+  adjacency_satisfaction: number;
+  daylight_access_ratio: number;
+  window_to_floor_ratio: number;
+  estimated_cost_usd: number;
+  overall_score: number;
+}
+
+export interface AIProposalDTO {
+  id: string;
+  run_id: string;
+  model_id: string;
+  base_revision: number;
+  proposal_key: string;
+  title: string;
+  strategy: string;
+  seed: number;
+  rationale: string;
+  advisory_notice: string;
+  metrics: AIProposalMetricsDTO;
+  rooms: SolvedRoomBoxDTO[];
+  validation_issues: Array<Record<string, unknown>>;
+  repair_attempts: number;
+  status: "pending" | "accepted" | "rejected";
+  committed_revision: number | null;
+  created_at: string;
+  decided_at: string | null;
+}
+
+export interface AIRunDTO {
+  id: string;
+  org_id: string;
+  project_id: string;
+  model_id: string;
+  prompt: string;
+  intent: string;
+  status: string;
+  provider: string;
+  model_name: string;
+  summary: string;
+  advisory_notice: string;
+  brief: Record<string, unknown> | null;
+  plan: Array<Record<string, unknown>>;
+  comparison: Record<string, unknown>;
+  token_usage: Record<string, number>;
+  cost_usd: number;
+  error_code: string | null;
+  error_message: string | null;
+  created_at: string;
+  finished_at: string | null;
+  proposals: AIProposalDTO[];
+  tool_invocations: AIToolInvocationDTO[];
 }
 
 export interface ProjectMember {

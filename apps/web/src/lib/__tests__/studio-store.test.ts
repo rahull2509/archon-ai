@@ -120,6 +120,20 @@ describe("useStudioStore", () => {
 
     store.toggleTheme();
     expect(useStudioStore.getState().editorTheme).toBe("light");
+
+    store.setViewMode("split");
+    store.setFloorDisplayMode("up_to_active");
+    store.toggleCeilings3D();
+    store.toggleRoofs3D();
+    store.setCameraPreset("walk");
+    store.setSunHour(16.5);
+    const s3 = useStudioStore.getState();
+    expect(s3.viewMode).toBe("split");
+    expect(s3.floorDisplayMode).toBe("up_to_active");
+    expect(s3.showCeilings3D).toBe(true);
+    expect(s3.showRoofs3D).toBe(false);
+    expect(s3.cameraPreset).toBe("walk");
+    expect(s3.sunHour).toBe(16.5);
   });
 });
 
@@ -131,6 +145,10 @@ describe("resolveStudioShortcut", () => {
     expect(resolveStudioShortcut({ ...base, key: "B" })).toEqual({ type: "tool", tool: "rect" });
     expect(resolveStudioShortcut({ ...base, key: "d" })).toEqual({ type: "tool", tool: "door" });
     expect(resolveStudioShortcut({ ...base, key: "n" })).toEqual({ type: "tool", tool: "window" });
+    expect(resolveStudioShortcut({ ...base, key: "u" })).toEqual({ type: "tool", tool: "furniture" });
+    expect(resolveStudioShortcut({ ...base, key: "1" })).toEqual({ type: "view_mode", mode: "2d" });
+    expect(resolveStudioShortcut({ ...base, key: "2" })).toEqual({ type: "view_mode", mode: "3d" });
+    expect(resolveStudioShortcut({ ...base, key: "3" })).toEqual({ type: "view_mode", mode: "split" });
     expect(resolveStudioShortcut({ ...base, key: "r" })).toEqual({ type: "tool", tool: "room" });
     expect(resolveStudioShortcut({ ...base, key: "t" })).toEqual({ type: "tool", tool: "dimension" });
     expect(resolveStudioShortcut({ ...base, key: "m" })).toEqual({ type: "tool", tool: "measure" });

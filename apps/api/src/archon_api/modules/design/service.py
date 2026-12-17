@@ -48,7 +48,19 @@ from archon_cbm import (
     invert_changeset,
     new_id,
 )
-from archon_cbm.entities import Building, Level, Plot, Setbacks, Site
+from archon_cbm.entities import (
+    Appearance,
+    AssemblyLayer,
+    Building,
+    LayerFunction,
+    Level,
+    Material,
+    MaterialCategory,
+    Plot,
+    Setbacks,
+    Site,
+    WallAssembly,
+)
 from archon_cbm.model import ModelMetadata
 from archon_cbm.primitives import Polygon2D
 from archon_geometry import DerivedModel, GeometryValidationReport, derive, validate_geometry
@@ -199,11 +211,95 @@ async def create_design_model(
     bld_id = new_id(EntityKind.BUILDING)
     lvl_id = new_id(EntityKind.LEVEL)
 
+    mat_stucco_id = new_id(EntityKind.MATERIAL)
+    mat_gypsum_id = new_id(EntityKind.MATERIAL)
+    mat_oak_id = new_id(EntityKind.MATERIAL)
+    mat_tile_id = new_id(EntityKind.MATERIAL)
+    mat_concrete_id = new_id(EntityKind.MATERIAL)
+    mat_slate_id = new_id(EntityKind.MATERIAL)
+    asm_ext_id = new_id(EntityKind.WALL_ASSEMBLY)
+    asm_int_id = new_id(EntityKind.WALL_ASSEMBLY)
+
+    default_materials = {
+        mat_stucco_id: Material(
+            id=mat_stucco_id,
+            name="Warm White Stucco",
+            category=MaterialCategory.PLASTER,
+            appearance=Appearance(base_color="#EDEBE4", roughness=0.82, metalness=0.0),
+        ),
+        mat_gypsum_id: Material(
+            id=mat_gypsum_id,
+            name="Interior Matte Gypsum",
+            category=MaterialCategory.GYPSUM,
+            appearance=Appearance(base_color="#F5F5F0", roughness=0.9, metalness=0.0),
+        ),
+        mat_oak_id: Material(
+            id=mat_oak_id,
+            name="Natural Oak Flooring",
+            category=MaterialCategory.TIMBER,
+            appearance=Appearance(base_color="#B88B5A", roughness=0.62, metalness=0.0),
+        ),
+        mat_tile_id: Material(
+            id=mat_tile_id,
+            name="Porcelain Stone Tile",
+            category=MaterialCategory.TILE,
+            appearance=Appearance(base_color="#CBD2D9", roughness=0.35, metalness=0.05),
+        ),
+        mat_concrete_id: Material(
+            id=mat_concrete_id,
+            name="Architectural Concrete",
+            category=MaterialCategory.CONCRETE,
+            appearance=Appearance(base_color="#9AA5B1", roughness=0.88, metalness=0.02),
+        ),
+        mat_slate_id: Material(
+            id=mat_slate_id,
+            name="Charcoal Slate Roof",
+            category=MaterialCategory.STONE,
+            appearance=Appearance(base_color="#3E4C59", roughness=0.72, metalness=0.08),
+        ),
+    }
+    default_assemblies = {
+        asm_ext_id: WallAssembly(
+            id=asm_ext_id,
+            name="Exterior Stucco Masonry",
+            layers=[
+                AssemblyLayer(
+                    material_id=mat_stucco_id,
+                    thickness_mm=20,
+                    function=LayerFunction.FINISH_EXTERIOR,
+                ),
+                AssemblyLayer(
+                    material_id=mat_concrete_id,
+                    thickness_mm=160,
+                    function=LayerFunction.STRUCTURE,
+                ),
+                AssemblyLayer(
+                    material_id=mat_gypsum_id,
+                    thickness_mm=20,
+                    function=LayerFunction.FINISH_INTERIOR,
+                ),
+            ],
+        ),
+        asm_int_id: WallAssembly(
+            id=asm_int_id,
+            name="Interior Painted Partition",
+            layers=[
+                AssemblyLayer(
+                    material_id=mat_gypsum_id,
+                    thickness_mm=150,
+                    function=LayerFunction.STRUCTURE,
+                ),
+            ],
+        ),
+    }
+
     cbm = BuildingModel(
         model_id=model_entity_id,
         project_id=str(project_id),
         revision=0,
         metadata=ModelMetadata(name=name),
+        materials=default_materials,
+        wall_assemblies=default_assemblies,
         site=Site(
             id=site_id,
             name=f"{name} Site",

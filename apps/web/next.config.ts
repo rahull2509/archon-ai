@@ -1,7 +1,7 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
-  transpilePackages: ["@archon/api-client", "@archon/cbm-ts", "@archon/ui"],
+  transpilePackages: ["@archon/api-client", "@archon/cbm-ts", "@archon/engine-3d", "@archon/ui"],
   poweredByHeader: false,
   webpack: (config) => {
     // Konva optionally imports 'canvas' for Node SSR; ignore on client/SSR bundles

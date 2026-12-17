@@ -69,4 +69,26 @@ describe("ArchonApiClient", () => {
 
     await expect(client.removeMember("org-1", "user-2")).resolves.toBeUndefined();
   });
+
+  it("posts AI Architect runs and proposal approvals to scoped endpoints", async () => {
+    const fetchMock = vi.fn().mockResolvedValue(
+      new Response(JSON.stringify({ id: "run-1", status: "awaiting_approval", proposals: [] }), {
+        status: 201,
+        headers: { "content-type": "application/json" },
+      })
+    );
+    const client = new ArchonApiClient({
+      baseUrl: "https://api.archon.test",
+      fetchImpl: fetchMock as unknown as typeof fetch,
+    });
+
+    const run = await client.createAIRun("org-1", "proj-1", "mdl-1", {
+      prompt: "Generate 3BR house",
+      num_candidates: 3,
+    });
+    expect(run.id).toBe("run-1");
+    expect(fetchMock.mock.calls[0]?.[0]).toBe(
+      "https://api.archon.test/v1/orgs/org-1/projects/proj-1/models/mdl-1/ai/runs"
+    );
+  });
 });

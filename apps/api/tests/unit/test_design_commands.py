@@ -172,3 +172,122 @@ def test_command_planner_full_cad_workflow_and_exact_undo() -> None:
             payload={"level_id": lvl_id, "start": {"x": 4000, "y": 7000}, "end": {"x": 9000, "y": 7000}},
             command_id="cmd-cross",
         )
+
+
+def test_command_planner_3d_entities_furniture_roof_slab_stair_material_and_undo() -> None:
+    m0, lvl0 = _blank_model()
+
+    # Add upper level so we can connect a multi-floor staircase
+    m1 = apply_changeset(
+        m0,
+        plan_command(m0, command_type="create_level", payload={"name": "First Floor"}, command_id="cmd-f1"),
+    )
+    lvl1 = next(lid for lid in m1.levels if lid != lvl0)
+
+    # Add material, furniture, gable roof, floor slab, and multi-floor staircase
+    cs_mat = plan_command(
+        m1,
+        command_type="add_material",
+        payload={
+            "name": "Walnut Wood",
+            "category": "timber",
+            "appearance": {"base_color": "#5C4033", "roughness": 0.55, "metalness": 0.0},
+        },
+        command_id="cmd-mat1",
+    )
+    m2 = apply_changeset(m1, cs_mat)
+    mat_id = next(iter(m2.materials))
+
+    cs_furn = plan_command(
+        m2,
+        command_type="add_furniture",
+        payload={
+            "level_id": lvl0,
+            "catalog_key": "sofa_3seat",
+            "position": {"x": 5000, "y": 5000},
+            "rotation_deg": 90,
+            "size": {"width_mm": 2200, "depth_mm": 920, "height_mm": 820},
+        },
+        command_id="cmd-furn1",
+    )
+    m3 = apply_changeset(m2, cs_furn)
+    furn_id = next(iter(m3.furniture))
+
+    m4 = apply_changeset(
+        m3,
+        plan_command(
+            m3,
+            command_type="update_furniture",
+            payload={"furniture_id": furn_id, "rotation_deg": 180, "position": {"x": 6000, "y": 5000}},
+            command_id="cmd-furn2",
+        ),
+    )
+    assert m4.furniture[furn_id].rotation_deg == 180.0
+
+    cs_roof = plan_command(
+        m4,
+        command_type="add_roof",
+        payload={
+            "level_id": lvl1,
+            "kind": "gable",
+            "boundary": [
+                {"x": 1000, "y": 1000},
+                {"x": 10000, "y": 1000},
+                {"x": 10000, "y": 9000},
+                {"x": 1000, "y": 9000},
+            ],
+            "slope_deg": 24,
+            "ridge_direction_deg": 0,
+            "overhang_mm": 450,
+            "thickness_mm": 220,
+            "material_id": mat_id,
+        },
+        command_id="cmd-roof1",
+    )
+    m5 = apply_changeset(m4, cs_roof)
+    assert len(m5.roofs) == 1
+
+    m6 = apply_changeset(
+        m5,
+        plan_command(
+            m5,
+            command_type="add_slab",
+            payload={
+                "level_id": lvl0,
+                "kind": "floor",
+                "boundary": [
+                    {"x": 1000, "y": 1000},
+                    {"x": 10000, "y": 1000},
+                    {"x": 10000, "y": 9000},
+                    {"x": 1000, "y": 9000},
+                ],
+                "thickness_mm": 200,
+            },
+            command_id="cmd-slab1",
+        ),
+    )
+    m7 = apply_changeset(
+        m6,
+        plan_command(
+            m6,
+            command_type="add_staircase",
+            payload={
+                "base_level_id": lvl0,
+                "top_level_id": lvl1,
+                "kind": "straight",
+                "walkline": [{"x": 2000, "y": 2000}, {"x": 6000, "y": 2000}],
+                "width_mm": 1100,
+                "riser_count": 16,
+                "tread_depth_mm": 280,
+            },
+            command_id="cmd-stair1",
+        ),
+    )
+    assert len(m7.slabs) == 1
+    assert len(m7.staircases) == 1
+    assert validate_geometry(m7).ok
+
+    # Undo roof restores exact m4 content hash
+    assert content_hash(
+        apply_changeset(m5, invert_changeset(cs_roof, changeset_id="u-roof"))
+    ) == content_hash(m4)

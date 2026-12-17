@@ -17,6 +17,12 @@ MIGRATION_0003 = (
     / "versions"
     / "20261217_0003_design_models_and_revisions.py"
 )
+MIGRATION_0004 = (
+    Path(__file__).resolve().parents[2]
+    / "alembic"
+    / "versions"
+    / "20261217_0004_ai_runs_proposals_and_tools.py"
+)
 
 
 def test_all_core_schemas_and_rls_tables_registered() -> None:
@@ -73,4 +79,10 @@ def test_migration_0001_and_0003_rls_tables_match_registry() -> None:
     m3 = importlib.util.module_from_spec(s3)
     s3.loader.exec_module(m3)
 
-    assert set(m1.RLS_TABLES) | set(m3.DESIGN_RLS_TABLES) == set(TENANT_RLS_TABLES)
+    s4 = importlib.util.spec_from_file_location("mig0004", MIGRATION_0004)
+    assert s4 is not None
+    assert s4.loader is not None
+    m4 = importlib.util.module_from_spec(s4)
+    s4.loader.exec_module(m4)
+
+    assert set(m1.RLS_TABLES) | set(m3.DESIGN_RLS_TABLES) | set(m4.AI_RLS_TABLES) == set(TENANT_RLS_TABLES)

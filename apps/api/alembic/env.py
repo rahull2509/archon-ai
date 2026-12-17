@@ -29,7 +29,9 @@ if config.config_file_name is not None:
 
 target_metadata = get_target_metadata()
 
-MANAGED_SCHEMAS = frozenset({"identity", "tenancy", "project", "design", "revision", "platform", "audit"})
+MANAGED_SCHEMAS = frozenset(
+    {"identity", "tenancy", "project", "design", "revision", "ai", "platform", "audit"}
+)
 VERSION_TABLE_SCHEMA = "platform"
 
 

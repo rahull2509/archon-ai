@@ -24,7 +24,7 @@
 | Commands | `POST /v1/orgs/{org_id}/projects/{project_id}/models/{model_id}/commands`, `POST .../undo`, `POST .../redo` | 3 ✅ |
 | Revisions | `GET /v1/orgs/{org_id}/projects/{project_id}/models/{model_id}/revisions`, `POST .../named-versions` | 3 ✅ |
 | Validation | `POST /v1/models/{id}/validate` → report (integrity + geometry) | 2 |
-| AI | `POST /v1/models/{id}/ai/runs` (brief or chat turn), `GET /v1/ai/runs/{id}`, `POST /v1/ai/proposals/{id}/accept|reject` | 5 |
+| AI | `POST/GET /v1/orgs/{org_id}/projects/{project_id}/models/{model_id}/ai/runs`, `POST .../ai/proposals/{proposal_id}/accept`, `POST .../ai/proposals/{proposal_id}/reject` | 5 ✅ |
 | Analysis | `POST /v1/models/{id}/analyses` (daylight/ventilation/energy) → job | 6 |
 | Construction | `POST /v1/models/{id}/boq`, `POST /v1/models/{id}/estimates`, price books | 7 |
 | Collaboration | comments, approvals | 8 |

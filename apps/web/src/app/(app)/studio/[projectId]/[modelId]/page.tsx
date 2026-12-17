@@ -13,6 +13,7 @@ import { useOrgStore } from "@/lib/org-store";
 import { useStudioStore } from "@/lib/studio-store";
 import { resolveStudioShortcut } from "@/lib/studio-shortcuts";
 import type { CadCanvasHandle } from "@/components/studio/CadCanvas";
+import type { Viewport3DHandle } from "@/components/studio/Viewport3D";
 import { StudioToolbar } from "@/components/studio/StudioToolbar";
 import { StudioLeftPanel } from "@/components/studio/StudioLeftPanel";
 import { StudioInspector } from "@/components/studio/StudioInspector";
@@ -20,6 +21,11 @@ import { StudioBottomBar } from "@/components/studio/StudioBottomBar";
 
 const CadCanvas = dynamic(
   () => import("@/components/studio/CadCanvas").then((mod) => mod.CadCanvas),
+  { ssr: false }
+);
+
+const Viewport3D = dynamic(
+  () => import("@/components/studio/Viewport3D").then((mod) => mod.Viewport3D),
   { ssr: false }
 );
 
@@ -40,11 +46,14 @@ export default function StudioEditorPage(): React.ReactElement {
   const queryClient = useQueryClient();
   const activeOrgId = useOrgStore((s) => s.activeOrgId);
   const canvasRef = useRef<CadCanvasHandle>(null);
+  const viewport3DRef = useRef<Viewport3DHandle>(null);
 
   const model = useStudioStore((s) => s.model);
   const derived = useStudioStore((s) => s.derived);
   const activeLevelId = useStudioStore((s) => s.activeLevelId);
   const selectedIds = useStudioStore((s) => s.selectedIds);
+  const viewMode = useStudioStore((s) => s.viewMode);
+  const setViewMode = useStudioStore((s) => s.setViewMode);
   const hydrateFromServer = useStudioStore((s) => s.hydrateFromServer);
   const setSaveStatus = useStudioStore((s) => s.setSaveStatus);
   const setActiveTool = useStudioStore((s) => s.setActiveTool);
@@ -193,6 +202,10 @@ export default function StudioEditorPage(): React.ReactElement {
     else if (model.windows[id]) dispatchCommand("delete_window", { window_id: id });
     else if (model.rooms[id]) dispatchCommand("delete_room", { room_id: id });
     else if (model.dimensions[id]) dispatchCommand("delete_dimension", { dimension_id: id });
+    else if (model.furniture[id]) dispatchCommand("delete_furniture", { furniture_id: id });
+    else if (model.roofs[id]) dispatchCommand("delete_roof", { roof_id: id });
+    else if (model.slabs[id]) dispatchCommand("delete_slab", { slab_id: id });
+    else if (model.staircases[id]) dispatchCommand("delete_staircase", { staircase_id: id });
     setSelectedIds([]);
   }, [model, selectedIds, dispatchCommand, setSelectedIds]);
 
@@ -217,10 +230,13 @@ export default function StudioEditorPage(): React.ReactElement {
 
       e.preventDefault();
       if (action.type === "tool") setActiveTool(action.tool);
+      else if (action.type === "view_mode") setViewMode(action.mode);
       else if (action.type === "undo") undoMutation.mutate();
       else if (action.type === "redo") redoMutation.mutate();
-      else if (action.type === "fit") canvasRef.current?.zoomToFit();
-      else if (action.type === "toggle_ortho") {
+      else if (action.type === "fit") {
+        canvasRef.current?.zoomToFit();
+        viewport3DRef.current?.zoomToFit();
+      } else if (action.type === "toggle_ortho") {
         updateSnapSettings({ orthoLock: !snapSettings.orthoLock });
       } else if (action.type === "delete_selected") deleteSelection();
       else if (action.type === "escape") {
@@ -232,6 +248,7 @@ export default function StudioEditorPage(): React.ReactElement {
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [
     setActiveTool,
+    setViewMode,
     setSelectedIds,
     undoMutation,
     redoMutation,
@@ -241,11 +258,14 @@ export default function StudioEditorPage(): React.ReactElement {
   ]);
 
   const handleExportPng = () => {
-    const dataUrl = canvasRef.current?.exportPngDataUrl();
+    const dataUrl =
+      viewMode === "3d"
+        ? viewport3DRef.current?.exportPngDataUrl()
+        : canvasRef.current?.exportPngDataUrl();
     if (!dataUrl || !model) return;
     const a = document.createElement("a");
     a.href = dataUrl;
-    a.download = `${model.metadata.name.replace(/\s+/g, "_")}_rev${model.revision}.png`;
+    a.download = `${model.metadata.name.replace(/\s+/g, "_")}_${viewMode}_rev${model.revision}.png`;
     a.click();
   };
 
@@ -340,7 +360,10 @@ export default function StudioEditorPage(): React.ReactElement {
           void revisionsQuery.refetch();
         }}
         onSaveNamedVersion={(label) => namedVersionMutation.mutate(label)}
-        onZoomToFit={() => canvasRef.current?.zoomToFit()}
+        onZoomToFit={() => {
+          canvasRef.current?.zoomToFit();
+          viewport3DRef.current?.zoomToFit();
+        }}
         onExportPng={handleExportPng}
         onExportSvg={handleExportSvg}
         onExportPdf={handleExportPdf}
@@ -349,16 +372,45 @@ export default function StudioEditorPage(): React.ReactElement {
 
       <div className="flex min-h-0 flex-1 overflow-hidden">
         <StudioLeftPanel onCommand={dispatchCommand} />
-        <main className="relative min-w-0 flex-1 overflow-hidden">
-          <CadCanvas ref={canvasRef} onCommand={dispatchCommand} />
+        <main className="relative flex min-w-0 flex-1 overflow-hidden">
+          {(viewMode === "2d" || viewMode === "split") && (
+            <div className={viewMode === "split" ? "h-full w-1/2 border-r border-slate-800" : "h-full w-full"}>
+              <CadCanvas ref={canvasRef} onCommand={dispatchCommand} />
+            </div>
+          )}
+          {(viewMode === "3d" || viewMode === "split") && (
+            <div className={viewMode === "split" ? "h-full w-1/2" : "h-full w-full"}>
+              <Viewport3D ref={viewport3DRef} />
+            </div>
+          )}
         </main>
-        <StudioInspector onCommand={dispatchCommand} />
+        <StudioInspector
+          projectId={projectId}
+          modelId={modelId}
+          onCommand={dispatchCommand}
+          onProposalApplied={(res) => {
+            hydrateFromServer({
+              model: res.document,
+              derived: res.derived,
+              validationIssues: res.validation_issues,
+              canUndo: res.can_undo,
+              canRedo: res.can_redo,
+            });
+            setSelectedIds([]);
+            void queryClient.invalidateQueries({
+              queryKey: ["design-revisions", activeOrgId, projectId, modelId],
+            });
+          }}
+        />
       </div>
 
       <StudioBottomBar
         revisions={revisionsQuery.data ?? []}
         onCommitNumericLength={(mm) => canvasRef.current?.commitNumericLength(mm)}
-        onZoomToFit={() => canvasRef.current?.zoomToFit()}
+        onZoomToFit={() => {
+          canvasRef.current?.zoomToFit();
+          viewport3DRef.current?.zoomToFit();
+        }}
       />
     </div>
   );

@@ -1,5 +1,8 @@
 import type {
+  AIProposalDTO,
+  AIRunDTO,
   CommandExecutionResponse,
+  CreateAIRunPayload,
   CreateDesignModelPayload,
   CreateInvitationPayload,
   CreateOrganizationPayload,
@@ -317,6 +320,51 @@ export class ArchonApiClient {
       "POST",
       `/v1/orgs/${orgId}/projects/${projectId}/models/${modelId}/named-versions`,
       { body: { label } }
+    );
+  }
+
+  // --- AI Architect Runs, Candidate Proposals & Approval
+  createAIRun(
+    orgId: string,
+    projectId: string,
+    modelId: string,
+    payload: CreateAIRunPayload
+  ): Promise<AIRunDTO> {
+    return this.request<AIRunDTO>(
+      "POST",
+      `/v1/orgs/${orgId}/projects/${projectId}/models/${modelId}/ai/runs`,
+      { body: payload }
+    );
+  }
+
+  listAIRuns(orgId: string, projectId: string, modelId: string): Promise<AIRunDTO[]> {
+    return this.request<AIRunDTO[]>(
+      "GET",
+      `/v1/orgs/${orgId}/projects/${projectId}/models/${modelId}/ai/runs`
+    );
+  }
+
+  acceptAIProposal(
+    orgId: string,
+    projectId: string,
+    modelId: string,
+    proposalId: string
+  ): Promise<CommandExecutionResponse> {
+    return this.request<CommandExecutionResponse>(
+      "POST",
+      `/v1/orgs/${orgId}/projects/${projectId}/models/${modelId}/ai/proposals/${proposalId}/accept`
+    );
+  }
+
+  rejectAIProposal(
+    orgId: string,
+    projectId: string,
+    modelId: string,
+    proposalId: string
+  ): Promise<AIProposalDTO> {
+    return this.request<AIProposalDTO>(
+      "POST",
+      `/v1/orgs/${orgId}/projects/${projectId}/models/${modelId}/ai/proposals/${proposalId}/reject`
     );
   }
 }

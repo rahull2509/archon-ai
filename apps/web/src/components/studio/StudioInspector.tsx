@@ -1,13 +1,17 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
-import type { DesignCommandType } from "@archon/api-client";
-import type { DoorKind, RoomFunction, WallKind, WindowKind } from "@archon/cbm-ts";
+import type { CommandExecutionResponse, DesignCommandType } from "@archon/api-client";
+import type { DoorKind, RoofKind, RoomFunction, WallKind, WindowKind } from "@archon/cbm-ts";
 import { distanceMm, formatLength, resolveDimensionEndpoints } from "@archon/cbm-ts";
 import { useStudioStore } from "@/lib/studio-store";
+import { StudioCopilotPanel } from "./StudioCopilotPanel";
 
 interface StudioInspectorProps {
+  projectId: string;
+  modelId: string;
   onCommand: (type: DesignCommandType, payload: Record<string, unknown>) => void;
+  onProposalApplied: (res: CommandExecutionResponse) => void;
 }
 
 const WALL_KINDS: WallKind[] = ["exterior", "interior", "partition", "parapet", "boundary"];
@@ -41,7 +45,12 @@ const ROOM_FUNCTIONS: RoomFunction[] = [
   "other",
 ];
 
-export function StudioInspector({ onCommand }: StudioInspectorProps): React.ReactElement {
+export function StudioInspector({
+  projectId,
+  modelId,
+  onCommand,
+  onProposalApplied,
+}: StudioInspectorProps): React.ReactElement {
   const model = useStudioStore((s) => s.model);
   const derived = useStudioStore((s) => s.derived);
   const validationIssues = useStudioStore((s) => s.validationIssues);
@@ -58,6 +67,9 @@ export function StudioInspector({ onCommand }: StudioInspectorProps): React.Reac
   const selectedWindow = primaryId && model ? model.windows[primaryId] : undefined;
   const selectedRoom = primaryId && model ? model.rooms[primaryId] : undefined;
   const selectedDim = primaryId && model ? model.dimensions[primaryId] : undefined;
+  const selectedFurniture = primaryId && model ? model.furniture[primaryId] : undefined;
+  const selectedRoof = primaryId && model ? model.roofs[primaryId] : undefined;
+  const selectedStair = primaryId && model ? model.staircases[primaryId] : undefined;
 
   // Local controlled form states synced to selected entity
   const [wallKind, setWallKind] = useState<WallKind>("exterior");
@@ -76,6 +88,20 @@ export function StudioInspector({ onCommand }: StudioInspectorProps): React.Reac
 
   const [roomName, setRoomName] = useState("");
   const [roomFn, setRoomFn] = useState<RoomFunction>("living");
+  const [roomFloorFinish, setRoomFloorFinish] = useState("");
+  const [roomCeilFinish, setRoomCeilFinish] = useState("");
+
+  const [furnX, setFurnX] = useState(0);
+  const [furnY, setFurnY] = useState(0);
+  const [furnRot, setFurnRot] = useState(0);
+  const [furnW, setFurnW] = useState(1200);
+  const [furnD, setFurnD] = useState(800);
+  const [furnH, setFurnH] = useState(800);
+
+  const [roofKind, setRoofKind] = useState<RoofKind>("gable");
+  const [roofSlope, setRoofSlope] = useState(22);
+  const [roofOverhang, setRoofOverhang] = useState(450);
+  const [roofMat, setRoofMat] = useState("");
 
   useEffect(() => {
     if (selectedWall && model) {
@@ -101,8 +127,22 @@ export function StudioInspector({ onCommand }: StudioInspectorProps): React.Reac
     } else if (selectedRoom) {
       setRoomName(selectedRoom.name);
       setRoomFn(selectedRoom.function);
+      setRoomFloorFinish(selectedRoom.floor_finish_id ?? "");
+      setRoomCeilFinish(selectedRoom.ceiling_finish_id ?? "");
+    } else if (selectedFurniture) {
+      setFurnX(selectedFurniture.position.x);
+      setFurnY(selectedFurniture.position.y);
+      setFurnRot(selectedFurniture.rotation_deg);
+      setFurnW(selectedFurniture.size.width_mm);
+      setFurnD(selectedFurniture.size.depth_mm);
+      setFurnH(selectedFurniture.size.height_mm);
+    } else if (selectedRoof) {
+      setRoofKind(selectedRoof.kind);
+      setRoofSlope(selectedRoof.slope_deg);
+      setRoofOverhang(selectedRoof.overhang_mm);
+      setRoofMat(selectedRoof.material_id ?? "");
     }
-  }, [selectedWall, selectedDoor, selectedWindow, selectedRoom, model]);
+  }, [selectedWall, selectedDoor, selectedWindow, selectedRoom, selectedFurniture, selectedRoof, model]);
 
   const dark = editorTheme === "dark";
   const panelCls = dark
@@ -124,6 +164,7 @@ export function StudioInspector({ onCommand }: StudioInspectorProps): React.Reac
     selectedIds.length === 2 && selectedIds.every((id) => Boolean(model.walls[id]));
 
   const assemblies = Object.keys(model.wall_assemblies);
+  const materialList = Object.values(model.materials);
 
   return (
     <aside className={`flex w-72 shrink-0 flex-col overflow-y-auto border-l text-xs ${panelCls}`}>
@@ -448,6 +489,8 @@ export function StudioInspector({ onCommand }: StudioInspectorProps): React.Reac
                 room_id: selectedRoom.id,
                 name: roomName.trim() || selectedRoom.name,
                 function: roomFn,
+                floor_finish_id: roomFloorFinish || null,
+                ceiling_finish_id: roomCeilFinish || null,
               });
             }}
             className="space-y-2.5"
@@ -476,6 +519,40 @@ export function StudioInspector({ onCommand }: StudioInspectorProps): React.Reac
                 ))}
               </select>
             </div>
+            {materialList.length > 0 && (
+              <>
+                <div>
+                  <label className="block text-[11px] opacity-70">Floor Finish (3D)</label>
+                  <select
+                    value={roomFloorFinish}
+                    onChange={(e) => setRoomFloorFinish(e.target.value)}
+                    className={inputCls}
+                  >
+                    <option value="">Auto by function</option>
+                    {materialList.map((m) => (
+                      <option key={m.id} value={m.id}>
+                        {m.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-[11px] opacity-70">Ceiling Finish (3D)</label>
+                  <select
+                    value={roomCeilFinish}
+                    onChange={(e) => setRoomCeilFinish(e.target.value)}
+                    className={inputCls}
+                  >
+                    <option value="">Default Matte White</option>
+                    {materialList.map((m) => (
+                      <option key={m.id} value={m.id}>
+                        {m.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              </>
+            )}
             {derived?.rooms[selectedRoom.id] && (
               <div className="grid grid-cols-2 gap-2 rounded bg-slate-800/40 p-2 font-mono text-[11px]">
                 <div>
@@ -507,6 +584,165 @@ export function StudioInspector({ onCommand }: StudioInspectorProps): React.Reac
               </button>
             </div>
           </form>
+        ) : selectedFurniture ? (
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              onCommand("update_furniture", {
+                furniture_id: selectedFurniture.id,
+                position: { x: Math.round(furnX), y: Math.round(furnY) },
+                rotation_deg: ((furnRot % 360) + 360) % 360,
+                size: {
+                  width_mm: Math.max(200, Math.round(furnW)),
+                  depth_mm: Math.max(200, Math.round(furnD)),
+                  height_mm: Math.max(200, Math.round(furnH)),
+                },
+              });
+            }}
+            className="space-y-2.5"
+          >
+            <div className="font-mono text-[11px] text-purple-400">
+              {selectedFurniture.catalog_key} · {selectedFurniture.id}
+            </div>
+            <div className="grid grid-cols-2 gap-2">
+              <div>
+                <label className="block text-[11px] opacity-70">X (mm)</label>
+                <input type="number" step={100} value={furnX} onChange={(e) => setFurnX(Number(e.target.value))} className={inputCls} />
+              </div>
+              <div>
+                <label className="block text-[11px] opacity-70">Y (mm)</label>
+                <input type="number" step={100} value={furnY} onChange={(e) => setFurnY(Number(e.target.value))} className={inputCls} />
+              </div>
+              <div>
+                <label className="block text-[11px] opacity-70">Rotation (°)</label>
+                <input type="number" step={15} value={furnRot} onChange={(e) => setFurnRot(Number(e.target.value))} className={inputCls} />
+              </div>
+              <div>
+                <label className="block text-[11px] opacity-70">Width (mm)</label>
+                <input type="number" step={50} value={furnW} onChange={(e) => setFurnW(Number(e.target.value))} className={inputCls} />
+              </div>
+              <div>
+                <label className="block text-[11px] opacity-70">Depth (mm)</label>
+                <input type="number" step={50} value={furnD} onChange={(e) => setFurnD(Number(e.target.value))} className={inputCls} />
+              </div>
+              <div>
+                <label className="block text-[11px] opacity-70">Height (mm)</label>
+                <input type="number" step={50} value={furnH} onChange={(e) => setFurnH(Number(e.target.value))} className={inputCls} />
+              </div>
+            </div>
+            <div className="flex gap-2 pt-1">
+              <button type="submit" className="flex-1 rounded bg-blue-600 py-1.5 font-medium text-white hover:bg-blue-500">
+                Apply
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  onCommand("delete_furniture", { furniture_id: selectedFurniture.id });
+                  setSelectedIds([]);
+                }}
+                className="rounded border border-red-500/40 px-2.5 py-1.5 text-red-400 hover:bg-red-500/15"
+              >
+                Delete
+              </button>
+            </div>
+          </form>
+        ) : selectedRoof ? (
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              onCommand("update_roof", {
+                roof_id: selectedRoof.id,
+                kind: roofKind,
+                slope_deg: roofKind === "flat" ? 0 : Math.max(5, roofSlope),
+                ridge_direction_deg: roofKind === "gable" || roofKind === "shed" ? 0 : null,
+                overhang_mm: Math.max(0, Math.round(roofOverhang)),
+                material_id: roofMat || null,
+              });
+            }}
+            className="space-y-2.5"
+          >
+            <div className="font-mono text-[11px] text-slate-400">{selectedRoof.id}</div>
+            <div>
+              <label className="block text-[11px] opacity-70">Roof Kind</label>
+              <select value={roofKind} onChange={(e) => setRoofKind(e.target.value as RoofKind)} className={inputCls}>
+                <option value="flat">Flat</option>
+                <option value="gable">Gable</option>
+                <option value="shed">Shed</option>
+                <option value="hip">Hip</option>
+              </select>
+            </div>
+            <div className="grid grid-cols-2 gap-2">
+              <div>
+                <label className="block text-[11px] opacity-70">Slope (°)</label>
+                <input
+                  type="number"
+                  min={0}
+                  max={60}
+                  disabled={roofKind === "flat"}
+                  value={roofKind === "flat" ? 0 : roofSlope}
+                  onChange={(e) => setRoofSlope(Number(e.target.value))}
+                  className={inputCls}
+                />
+              </div>
+              <div>
+                <label className="block text-[11px] opacity-70">Overhang (mm)</label>
+                <input
+                  type="number"
+                  min={0}
+                  max={2000}
+                  step={50}
+                  value={roofOverhang}
+                  onChange={(e) => setRoofOverhang(Number(e.target.value))}
+                  className={inputCls}
+                />
+              </div>
+            </div>
+            {materialList.length > 0 && (
+              <div>
+                <label className="block text-[11px] opacity-70">Roof Material</label>
+                <select value={roofMat} onChange={(e) => setRoofMat(e.target.value)} className={inputCls}>
+                  <option value="">Default Slate</option>
+                  {materialList.map((m) => (
+                    <option key={m.id} value={m.id}>
+                      {m.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            )}
+            <div className="flex gap-2 pt-1">
+              <button type="submit" className="flex-1 rounded bg-blue-600 py-1.5 font-medium text-white hover:bg-blue-500">
+                Apply
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  onCommand("delete_roof", { roof_id: selectedRoof.id });
+                  setSelectedIds([]);
+                }}
+                className="rounded border border-red-500/40 px-2.5 py-1.5 text-red-400 hover:bg-red-500/15"
+              >
+                Delete
+              </button>
+            </div>
+          </form>
+        ) : selectedStair ? (
+          <div className="space-y-2.5">
+            <div className="font-mono text-[11px] text-amber-400">{selectedStair.id}</div>
+            <p className="text-[11px] opacity-80">
+              {selectedStair.kind} · {selectedStair.riser_count} risers · {selectedStair.width_mm} mm wide
+            </p>
+            <button
+              type="button"
+              onClick={() => {
+                onCommand("delete_staircase", { staircase_id: selectedStair.id });
+                setSelectedIds([]);
+              }}
+              className="w-full rounded border border-red-500/40 py-1.5 text-red-400 hover:bg-red-500/15"
+            >
+              Delete Staircase
+            </button>
+          </div>
         ) : selectedDim ? (
           <div className="space-y-2.5">
             <div className="font-mono text-[11px] text-blue-400">{selectedDim.id}</div>
@@ -628,21 +864,13 @@ export function StudioInspector({ onCommand }: StudioInspectorProps): React.Reac
         )}
       </div>
 
-      {/* Context-Aware AI Copilot Dock (Phase 5 integration surface) */}
+      {/* Live AI Architect Copilot & Proposal Approval Dock */}
       {showCopilot && (
-        <div className="flex flex-1 flex-col p-3">
-          <h2 className="mb-1.5 text-[11px] font-semibold uppercase tracking-wider text-blue-400">
-            AI Architect Copilot
-          </h2>
-          <p className="text-[11px] opacity-75">
-            Context attached to <span className="font-mono">{activeLevel?.name ?? activeLevelId}</span> ·{" "}
-            {selectedIds.length > 0 ? `${selectedIds.length} selected` : "entire level"} · Rev {model.revision}.
-          </p>
-          <div className="mt-2 rounded border border-blue-500/30 bg-blue-500/10 p-2 text-[11px] leading-relaxed">
-            Live multi-agent natural-language CAD execution (`ARCHON_ORCHESTRATOR`) activates in Phase 5 after
-            Phase 4 3D synchronization. All tool mutations use this exact deterministic CBM command pipeline.
-          </div>
-        </div>
+        <StudioCopilotPanel
+          projectId={projectId}
+          modelId={modelId}
+          onProposalApplied={onProposalApplied}
+        />
       )}
     </aside>
   );
