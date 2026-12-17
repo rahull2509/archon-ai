@@ -21,11 +21,14 @@ from archon_api.core.middleware import RequestContextMiddleware
 from archon_api.core.rate_limit import RateLimiter
 from archon_api.core.redis import create_redis_client
 from archon_api.modules.ai.api import router as ai_router
+from archon_api.modules.billing.api import router as billing_router
+from archon_api.modules.construction.api import router as construction_router
 from archon_api.modules.design.api import router as design_router
 from archon_api.modules.health.api import router as health_router
 from archon_api.modules.identity.api import router as identity_router
 from archon_api.modules.projects.api import router as projects_router
 from archon_api.modules.tenancy.api import router as tenancy_router
+from archon_api.modules.workflows.api import router as workflows_router
 
 logger = logging.getLogger(__name__)
 
@@ -122,5 +125,8 @@ def create_app(
     app.include_router(projects_router)
     app.include_router(design_router)
     app.include_router(ai_router)
+    app.include_router(construction_router)
+    app.include_router(workflows_router)
+    app.include_router(billing_router)
 
     return app

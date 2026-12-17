@@ -134,6 +134,23 @@ describe("useStudioStore", () => {
     expect(s3.showRoofs3D).toBe(false);
     expect(s3.cameraPreset).toBe("walk");
     expect(s3.sunHour).toBe(16.5);
+
+    store.toggleCopilot();
+    expect(useStudioStore.getState().showCopilot).toBe(true);
+    expect(useStudioStore.getState().showIntelligence).toBe(false);
+    expect(useStudioStore.getState().showConstruction).toBe(false);
+    store.toggleIntelligence();
+    expect(useStudioStore.getState().showIntelligence).toBe(true);
+    expect(useStudioStore.getState().showCopilot).toBe(false);
+    expect(useStudioStore.getState().showConstruction).toBe(false);
+    store.toggleConstruction();
+    expect(useStudioStore.getState().showConstruction).toBe(true);
+    expect(useStudioStore.getState().showIntelligence).toBe(false);
+    expect(useStudioStore.getState().showCopilot).toBe(false);
+    expect(useStudioStore.getState().showWorkflows).toBe(false);
+    store.toggleWorkflows();
+    expect(useStudioStore.getState().showWorkflows).toBe(true);
+    expect(useStudioStore.getState().showConstruction).toBe(false);
   });
 });
 

@@ -44,6 +44,12 @@ export function StudioToolbar({
   const toggleHistory = useStudioStore((s) => s.toggleHistory);
   const showCopilot = useStudioStore((s) => s.showCopilot);
   const toggleCopilot = useStudioStore((s) => s.toggleCopilot);
+  const showIntelligence = useStudioStore((s) => s.showIntelligence);
+  const toggleIntelligence = useStudioStore((s) => s.toggleIntelligence);
+  const showConstruction = useStudioStore((s) => s.showConstruction);
+  const toggleConstruction = useStudioStore((s) => s.toggleConstruction);
+  const showWorkflows = useStudioStore((s) => s.showWorkflows);
+  const toggleWorkflows = useStudioStore((s) => s.toggleWorkflows);
   const viewMode = useStudioStore((s) => s.viewMode);
   const setViewMode = useStudioStore((s) => s.setViewMode);
 
@@ -269,6 +275,30 @@ export function StudioToolbar({
         </button>
         <button type="button" className={showCopilot ? activeBtnCls : btnCls} onClick={toggleCopilot}>
           Copilot
+        </button>
+        <button
+          type="button"
+          className={showIntelligence ? activeBtnCls : btnCls}
+          onClick={toggleIntelligence}
+          title="Performance analysis, What-If simulations, Design Memory & Plan Import"
+        >
+          Intel
+        </button>
+        <button
+          type="button"
+          className={showConstruction ? activeBtnCls : btnCls}
+          onClick={toggleConstruction}
+          title="BOQ, Quantity Takeoff, Regional Cost Estimation, Budget VE & CPM Schedule"
+        >
+          Cost
+        </button>
+        <button
+          type="button"
+          className={showWorkflows ? activeBtnCls : btnCls}
+          onClick={toggleWorkflows}
+          title="Comments, Approvals, Revision Visual Diff, DXF/IFC4/PDF, Documents & Contractor Portal"
+        >
+          Team
         </button>
 
         <div className="relative">

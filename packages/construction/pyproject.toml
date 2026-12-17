@@ -1,0 +1,17 @@
+[build-system]
+requires = ["hatchling>=1.25"]
+build-backend = "hatchling.build"
+
+[project]
+name = "archon-construction"
+version = "0.1.0"
+description = "Deterministic QTO, BOQ, regional cost estimation, budget optimization, and CPM scheduling engine for ARCHON AI."
+requires-python = ">=3.12,<3.14"
+dependencies = [
+    "archon-cbm",
+    "archon-geometry",
+    "pydantic>=2.9",
+]
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/archon_construction"]

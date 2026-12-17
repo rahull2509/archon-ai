@@ -272,7 +272,7 @@ def _solve_with_cpsat(
     solver = cp_model_mod.CpSolver()
     solver.parameters.random_seed = seed
     solver.parameters.num_search_workers = 1
-    solver.parameters.max_time_in_seconds = time_limit_s
+    solver.parameters.max_deterministic_time = max(0.15, min(0.4, time_limit_s * 0.08))
 
     status = solver.solve(cp)
     if status not in (cp_model_mod.OPTIMAL, cp_model_mod.FEASIBLE):

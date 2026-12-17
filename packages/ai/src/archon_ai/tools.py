@@ -24,6 +24,7 @@ from archon_cbm.entities import (
     WindowKind,
 )
 from archon_cbm.primitives import Point2D
+from archon_construction import compute_qto_and_boq, estimate_construction_cost, get_builtin_price_book
 from archon_geometry import (
     analyze_plot,
     calculate_room_area,
@@ -415,37 +416,31 @@ def _tool_optimize_layout(ctx: ToolContext, args: OptimizeLayoutArgs) -> dict[st
 
 
 def _tool_estimate_materials(ctx: ToolContext, _args: EstimateMaterialsArgs) -> dict[str, Any]:
-    wall_vol_m3 = 0.0
-    wall_len_m = 0.0
-    for w in ctx.model.walls.values():
-        ja = ctx.model.wall_joints[w.start_joint_id].position
-        jb = ctx.model.wall_joints[w.end_joint_id].position
-        lv = ctx.model.levels[w.level_id]
-        length_m = ((jb.x - ja.x) ** 2 + (jb.y - ja.y) ** 2) ** 0.5 / 1000.0
-        height_m = (w.height_mm or lv.default_wall_height_mm) / 1000.0
-        wall_len_m += length_m
-        wall_vol_m3 += length_m * height_m * (w.thickness_mm / 1000.0)
+    qto, lines = compute_qto_and_boq(ctx.model, get_builtin_price_book("US-NAT"))
     return {
-        "wall_total_length_m": round(wall_len_m, 2),
-        "wall_volume_m3": round(wall_vol_m3, 2),
-        "door_count": len(ctx.model.doors),
-        "window_count": len(ctx.model.windows),
+        "wall_total_length_m": qto.total_wall_length_m,
+        "wall_volume_m3": round(qto.exterior_wall_volume_m3 + qto.interior_wall_volume_m3, 2),
+        "structural_concrete_m3": qto.structural_concrete_m3,
+        "slab_area_m2": qto.slab_area_m2,
+        "roof_area_m2": qto.roof_area_m2,
+        "door_count": qto.door_count,
+        "window_count": qto.window_count,
+        "boq_line_count": len(lines),
     }
 
 
 def _tool_estimate_cost(ctx: ToolContext, args: EstimateCostArgs) -> dict[str, Any]:
-    derived = derive(ctx.model)
-    net_m2 = sum(rt.area_m2 for dl in derived.levels.values() for rt in dl.rooms.values())
-    shell_cost = net_m2 * args.rate_per_m2_usd
-    openings_cost = len(ctx.model.doors) * 650.0 + len(ctx.model.windows) * 520.0
-    total = round(shell_cost + openings_cost, 2)
+    report = estimate_construction_cost(ctx.model, region_code="US-NAT")
     return {
         "advisory_only": True,
-        "net_area_m2": round(net_m2, 2),
-        "rate_per_m2_usd": args.rate_per_m2_usd,
-        "estimated_low_usd": round(total * 0.88, 2),
-        "estimated_mid_usd": total,
-        "estimated_high_usd": round(total * 1.15, 2),
+        "currency": report.currency,
+        "price_book_code": report.price_book_code,
+        "net_area_m2": report.qto.net_room_area_m2,
+        "rate_per_m2_usd": report.cost_per_m2 or args.rate_per_m2_usd,
+        "estimated_low_usd": report.estimated_low,
+        "estimated_mid_usd": report.estimated_mid,
+        "estimated_high_usd": report.estimated_high,
+        "boq_line_count": len(report.lines),
     }
 
 

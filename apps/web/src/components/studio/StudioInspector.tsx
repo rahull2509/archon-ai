@@ -5,7 +5,10 @@ import type { CommandExecutionResponse, DesignCommandType } from "@archon/api-cl
 import type { DoorKind, RoofKind, RoomFunction, WallKind, WindowKind } from "@archon/cbm-ts";
 import { distanceMm, formatLength, resolveDimensionEndpoints } from "@archon/cbm-ts";
 import { useStudioStore } from "@/lib/studio-store";
+import { StudioConstructionPanel } from "./StudioConstructionPanel";
 import { StudioCopilotPanel } from "./StudioCopilotPanel";
+import { StudioIntelligencePanel } from "./StudioIntelligencePanel";
+import { StudioWorkflowsPanel } from "./StudioWorkflowsPanel";
 
 interface StudioInspectorProps {
   projectId: string;
@@ -60,6 +63,9 @@ export function StudioInspector({
   const displayUnit = useStudioStore((s) => s.displayUnit);
   const editorTheme = useStudioStore((s) => s.editorTheme);
   const showCopilot = useStudioStore((s) => s.showCopilot);
+  const showIntelligence = useStudioStore((s) => s.showIntelligence);
+  const showConstruction = useStudioStore((s) => s.showConstruction);
+  const showWorkflows = useStudioStore((s) => s.showWorkflows);
 
   const primaryId = selectedIds.length === 1 ? selectedIds[0] : null;
   const selectedWall = primaryId && model ? model.walls[primaryId] : undefined;
@@ -872,6 +878,21 @@ export function StudioInspector({
           onProposalApplied={onProposalApplied}
         />
       )}
+
+      {/* Phase 6 Building Intelligence Panel (Performance, What-If, Memory & Plan Extraction) */}
+      {showIntelligence && (
+        <StudioIntelligencePanel
+          projectId={projectId}
+          modelId={modelId}
+          onProposalApplied={onProposalApplied}
+        />
+      )}
+
+      {/* Phase 7 Construction Engine Panel (BOQ, Cost Estimation, Budget VE, CPM Schedule & Price Books) */}
+      {showConstruction && <StudioConstructionPanel projectId={projectId} modelId={modelId} />}
+
+      {/* Phase 8 Professional Workflows Panel (Comments, Approvals, Diff, DXF/IFC4/PDF, Docs & Site) */}
+      {showWorkflows && <StudioWorkflowsPanel projectId={projectId} modelId={modelId} />}
     </aside>
   );
 }

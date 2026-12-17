@@ -59,6 +59,9 @@ export interface StudioState {
   editorTheme: "dark" | "light";
   showHistory: boolean;
   showCopilot: boolean;
+  showIntelligence: boolean;
+  showConstruction: boolean;
+  showWorkflows: boolean;
 
   viewMode: ViewMode;
   floorDisplayMode: FloorDisplayMode;
@@ -94,6 +97,9 @@ export interface StudioState {
   toggleTheme: () => void;
   toggleHistory: () => void;
   toggleCopilot: () => void;
+  toggleIntelligence: () => void;
+  toggleConstruction: () => void;
+  toggleWorkflows: () => void;
   setViewMode: (mode: ViewMode) => void;
   setFloorDisplayMode: (mode: FloorDisplayMode) => void;
   toggleCeilings3D: () => void;
@@ -145,6 +151,9 @@ export const useStudioStore = create<StudioState>((set) => ({
   editorTheme: "dark",
   showHistory: false,
   showCopilot: false,
+  showIntelligence: false,
+  showConstruction: false,
+  showWorkflows: false,
 
   viewMode: "2d",
   floorDisplayMode: "all",
@@ -192,7 +201,34 @@ export const useStudioStore = create<StudioState>((set) => ({
   setDefaultWallKind: (defaultWallKind) => set({ defaultWallKind }),
   toggleTheme: () => set((s) => ({ editorTheme: s.editorTheme === "dark" ? "light" : "dark" })),
   toggleHistory: () => set((s) => ({ showHistory: !s.showHistory })),
-  toggleCopilot: () => set((s) => ({ showCopilot: !s.showCopilot })),
+  toggleCopilot: () =>
+    set((s) => ({
+      showCopilot: !s.showCopilot,
+      showIntelligence: false,
+      showConstruction: false,
+      showWorkflows: false,
+    })),
+  toggleIntelligence: () =>
+    set((s) => ({
+      showIntelligence: !s.showIntelligence,
+      showCopilot: false,
+      showConstruction: false,
+      showWorkflows: false,
+    })),
+  toggleConstruction: () =>
+    set((s) => ({
+      showConstruction: !s.showConstruction,
+      showCopilot: false,
+      showIntelligence: false,
+      showWorkflows: false,
+    })),
+  toggleWorkflows: () =>
+    set((s) => ({
+      showWorkflows: !s.showWorkflows,
+      showCopilot: false,
+      showIntelligence: false,
+      showConstruction: false,
+    })),
   setViewMode: (viewMode) => set({ viewMode }),
   setFloorDisplayMode: (floorDisplayMode) => set({ floorDisplayMode }),
   toggleCeilings3D: () => set((s) => ({ showCeilings3D: !s.showCeilings3D })),

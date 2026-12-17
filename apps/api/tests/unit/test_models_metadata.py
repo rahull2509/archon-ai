@@ -23,6 +23,27 @@ MIGRATION_0004 = (
     / "versions"
     / "20261217_0004_ai_runs_proposals_and_tools.py"
 )
+MIGRATION_0005 = (
+    Path(__file__).resolve().parents[2]
+    / "alembic"
+    / "versions"
+    / "20261217_0005_phase6_intelligence_memory_and_analyses.py"
+)
+MIGRATION_0006 = (
+    Path(__file__).resolve().parents[2]
+    / "alembic"
+    / "versions"
+    / "20261217_0006_phase7_construction_engine.py"
+)
+MIGRATION_0007 = (
+    Path(__file__).resolve().parents[2]
+    / "alembic"
+    / "versions"
+    / "20261217_0007_phase8_professional_workflows.py"
+)
+MIGRATION_0008 = (
+    Path(__file__).resolve().parents[2] / "alembic" / "versions" / "20261217_0008_phase9_commercial_saas.py"
+)
 
 
 def test_all_core_schemas_and_rls_tables_registered() -> None:
@@ -85,4 +106,32 @@ def test_migration_0001_and_0003_rls_tables_match_registry() -> None:
     m4 = importlib.util.module_from_spec(s4)
     s4.loader.exec_module(m4)
 
-    assert set(m1.RLS_TABLES) | set(m3.DESIGN_RLS_TABLES) | set(m4.AI_RLS_TABLES) == set(TENANT_RLS_TABLES)
+    s5 = importlib.util.spec_from_file_location("mig0005", MIGRATION_0005)
+    assert s5 is not None
+    assert s5.loader is not None
+    m5 = importlib.util.module_from_spec(s5)
+    s5.loader.exec_module(m5)
+
+    s6 = importlib.util.spec_from_file_location("mig0006", MIGRATION_0006)
+    assert s6 is not None
+    assert s6.loader is not None
+    m6 = importlib.util.module_from_spec(s6)
+    s6.loader.exec_module(m6)
+
+    s7 = importlib.util.spec_from_file_location("mig0007", MIGRATION_0007)
+    assert s7 is not None
+    assert s7.loader is not None
+    m7 = importlib.util.module_from_spec(s7)
+    s7.loader.exec_module(m7)
+
+    s8 = importlib.util.spec_from_file_location("mig0008", MIGRATION_0008)
+    assert s8 is not None
+    assert s8.loader is not None
+    m8 = importlib.util.module_from_spec(s8)
+    s8.loader.exec_module(m8)
+
+    assert set(m1.RLS_TABLES) | set(m3.DESIGN_RLS_TABLES) | set(m4.AI_RLS_TABLES) | set(
+        m5.PHASE6_RLS_TABLES
+    ) | set(m6.CONSTRUCTION_RLS_TABLES) | set(m7.WORKFLOW_RLS_TABLES) | set(m8.SAAS_RLS_TABLES) == set(
+        TENANT_RLS_TABLES
+    )

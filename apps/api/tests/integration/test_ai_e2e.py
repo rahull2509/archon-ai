@@ -151,7 +151,66 @@ async def test_ai_run_generate_approve_undo_and_cross_tenant_isolation(
             assert undo_resp.status_code == 200
             assert undo_resp.json()["content_hash"] == rev0_hash
 
-            # 4. Cross-tenant isolation: Org B cannot list or accept Org A's AI runs/proposals
+            # 3b. Phase 6: Performance Analysis, What-If, Optimization, SVG Extraction & Design Memory
+            redo_resp = await client.post(
+                f"/v1/orgs/{org_a}/projects/{proj_a}/models/{model_id}/redo",
+                headers=owner_a,
+            )
+            assert redo_resp.status_code == 200
+
+            ana_resp = await client.post(
+                f"/v1/orgs/{org_a}/projects/{proj_a}/models/{model_id}/ai/analyze",
+                headers=owner_a,
+            )
+            assert ana_resp.status_code == 201, ana_resp.text
+            assert ana_resp.json()["overall_score"] > 0
+
+            wi_resp = await client.post(
+                f"/v1/orgs/{org_a}/projects/{proj_a}/models/{model_id}/ai/what-if",
+                json={
+                    "name": "More daylight",
+                    "glazing_scale_pct": 20.0,
+                    "upgrade_windows_to_casement": True,
+                },
+                headers=owner_a,
+            )
+            assert wi_resp.status_code == 200, wi_resp.text
+            assert wi_resp.json()["geometry_valid"] is True
+
+            opt_resp = await client.post(
+                f"/v1/orgs/{org_a}/projects/{proj_a}/models/{model_id}/ai/optimize",
+                json={},
+                headers=owner_a,
+            )
+            assert opt_resp.status_code == 201, opt_resp.text
+            assert len(opt_resp.json()["proposals"]) == 1
+
+            mem_resp = await client.post(
+                f"/v1/orgs/{org_a}/projects/{proj_a}/ai/memories",
+                json={
+                    "kind": "preference",
+                    "content": "Prefer cross-ventilated bedrooms",
+                    "tags": ["ventilation"],
+                },
+                headers=owner_a,
+            )
+            assert mem_resp.status_code == 201, mem_resp.text
+            mem_id = mem_resp.json()["id"]
+            assert (
+                len(
+                    (
+                        await client.get(f"/v1/orgs/{org_a}/projects/{proj_a}/ai/memories", headers=owner_a)
+                    ).json()
+                )
+                == 1
+            )
+            assert (
+                await client.delete(
+                    f"/v1/orgs/{org_a}/projects/{proj_a}/ai/memories/{mem_id}", headers=owner_a
+                )
+            ).status_code == 204
+
+            # 4. Cross-tenant isolation: Org B cannot list or accept Org A's AI runs/proposals/memories
             assert (
                 await client.get(
                     f"/v1/orgs/{org_a}/projects/{proj_a}/models/{model_id}/ai/runs",

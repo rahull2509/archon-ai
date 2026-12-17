@@ -3,7 +3,14 @@
 name = "archon-workspace"
 version = "0.0.0"
 requires-python = ">=3.12,<3.14"
-dependencies = ["archon-cbm", "archon-geometry", "archon-ai", "archon-api"]
+dependencies = [
+    "archon-cbm",
+    "archon-geometry",
+    "archon-construction",
+    "archon-interop",
+    "archon-ai",
+    "archon-api",
+]
 
 [dependency-groups]
 dev = [
@@ -19,11 +26,20 @@ dev = [
 package = false
 
 [tool.uv.workspace]
-members = ["packages/cbm", "packages/geometry", "packages/ai", "apps/api"]
+members = [
+    "packages/cbm",
+    "packages/geometry",
+    "packages/construction",
+    "packages/interop",
+    "packages/ai",
+    "apps/api",
+]
 
 [tool.uv.sources]
 archon-cbm = { workspace = true }
 archon-geometry = { workspace = true }
+archon-construction = { workspace = true }
+archon-interop = { workspace = true }
 archon-ai = { workspace = true }
 archon-api = { workspace = true }
 
@@ -36,6 +52,10 @@ src = [
     "packages/cbm/tests",
     "packages/geometry/src",
     "packages/geometry/tests",
+    "packages/construction/src",
+    "packages/construction/tests",
+    "packages/interop/src",
+    "packages/interop/tests",
     "packages/ai/src",
     "packages/ai/tests",
     "apps/api/src",
@@ -63,8 +83,22 @@ ignore = [
 python_version = "3.12"
 strict = true
 plugins = ["pydantic.mypy"]
-mypy_path = ["packages/cbm/src", "packages/geometry/src", "packages/ai/src", "apps/api/src"]
-packages = ["archon_cbm", "archon_geometry", "archon_ai", "archon_api"]
+mypy_path = [
+    "packages/cbm/src",
+    "packages/geometry/src",
+    "packages/construction/src",
+    "packages/interop/src",
+    "packages/ai/src",
+    "apps/api/src",
+]
+packages = [
+    "archon_cbm",
+    "archon_geometry",
+    "archon_construction",
+    "archon_interop",
+    "archon_ai",
+    "archon_api",
+]
 
 [[tool.mypy.overrides]]
 module = ["geoalchemy2.*", "shapely.*", "ortools.*"]
@@ -77,7 +111,14 @@ warn_required_dynamic_aliases = true
 
 # ---------------------------------------------------------------- tests
 [tool.pytest.ini_options]
-testpaths = ["packages/cbm/tests", "packages/geometry/tests", "packages/ai/tests", "apps/api/tests"]
+testpaths = [
+    "packages/cbm/tests",
+    "packages/geometry/tests",
+    "packages/construction/tests",
+    "packages/interop/tests",
+    "packages/ai/tests",
+    "apps/api/tests",
+]
 addopts = "-ra --strict-markers --strict-config"
 xfail_strict = true
 asyncio_mode = "auto"

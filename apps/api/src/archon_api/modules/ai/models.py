@@ -18,7 +18,7 @@ from sqlalchemy import (
     UniqueConstraint,
     func,
 )
-from sqlalchemy.dialects.postgresql import JSONB
+from sqlalchemy.dialects.postgresql import ARRAY, JSONB
 from sqlalchemy.dialects.postgresql import UUID as PG_UUID
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -173,3 +173,69 @@ class AIProposal(UUIDPrimaryKeyMixin, Base):
         DateTime(timezone=True), nullable=False, default=utcnow, server_default=func.now()
     )
     decided_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
+class AIDesignMemory(UUIDPrimaryKeyMixin, Base):
+    """Per-project, tenant-isolated design memory (user-visible and deletable)."""
+
+    __tablename__ = "memories"
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["org_id", "project_id"],
+            ["project.projects.org_id", "project.projects.id"],
+            name="fk_ai_memories_org_project",
+            ondelete="CASCADE",
+        ),
+        CheckConstraint(
+            "kind IN ('preference', 'constraint', 'decision', 'material', 'feedback')",
+            name="ai_memories_kind",
+        ),
+        Index("ix_ai_memories_org_project", "org_id", "project_id", "created_at"),
+        {"schema": "ai"},
+    )
+
+    org_id: Mapped[uuid.UUID] = mapped_column(PG_UUID(as_uuid=True), nullable=False)
+    project_id: Mapped[uuid.UUID] = mapped_column(PG_UUID(as_uuid=True), nullable=False)
+    kind: Mapped[str] = mapped_column(Text, nullable=False, default="preference", server_default="preference")
+    content: Mapped[str] = mapped_column(Text, nullable=False)
+    tags: Mapped[list[str]] = mapped_column(ARRAY(Text), nullable=False, default=list, server_default="{}")
+    source_revision: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    created_by_user_id: Mapped[uuid.UUID | None] = mapped_column(
+        PG_UUID(as_uuid=True),
+        ForeignKey("identity.users.id", ondelete="SET NULL"),
+        nullable=True,
+    )
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, default=utcnow, server_default=func.now()
+    )
+
+
+class AIAnalysisRecord(UUIDPrimaryKeyMixin, Base):
+    """Persisted deterministic performance analysis (daylight, ventilation, energy, advisory rules)."""
+
+    __tablename__ = "analyses"
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["org_id", "model_id"],
+            ["design.models.org_id", "design.models.id"],
+            name="fk_ai_analyses_org_model",
+            ondelete="CASCADE",
+        ),
+        Index("ix_ai_analyses_org_model_created", "org_id", "model_id", "created_at"),
+        {"schema": "ai"},
+    )
+
+    org_id: Mapped[uuid.UUID] = mapped_column(PG_UUID(as_uuid=True), nullable=False)
+    model_id: Mapped[uuid.UUID] = mapped_column(PG_UUID(as_uuid=True), nullable=False)
+    model_revision: Mapped[int] = mapped_column(Integer, nullable=False)
+    content_hash: Mapped[str] = mapped_column(Text, nullable=False)
+    overall_score: Mapped[float] = mapped_column(Double, nullable=False)
+    report: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False)
+    created_by_user_id: Mapped[uuid.UUID | None] = mapped_column(
+        PG_UUID(as_uuid=True),
+        ForeignKey("identity.users.id", ondelete="SET NULL"),
+        nullable=True,
+    )
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, default=utcnow, server_default=func.now()
+    )

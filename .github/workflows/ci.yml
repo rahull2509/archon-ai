@@ -37,6 +37,10 @@ jobs:
         run: uv run pytest packages/cbm/tests --cov=archon_cbm --cov-report=term-missing --cov-fail-under=90
       - name: Geometry kernel tests, Hypothesis invariants & benchmarks (coverage >= 85%)
         run: uv run pytest packages/geometry/tests --cov=archon_geometry --cov-report=term-missing --cov-fail-under=85
+      - name: Construction Engine tests (QTO, BOQ, regional pricing, VE & CPM, coverage >= 85%)
+        run: uv run pytest packages/construction/tests --cov=archon_construction --cov-report=term-missing --cov-fail-under=85
+      - name: Interoperability & Visual Diff tests (DXF, IFC4, PDF Sheet, coverage >= 85%)
+        run: uv run pytest packages/interop/tests --cov=archon_interop --cov-report=term-missing --cov-fail-under=85
       - name: AI Architect E1-E5 deterministic evaluation suite (coverage >= 80%)
         run: uv run pytest packages/ai/tests --cov=archon_ai --cov-report=term-missing --cov-fail-under=80
       - name: API unit tests

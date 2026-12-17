@@ -1,9 +1,39 @@
 import type {
+  AdminOverviewDTO,
   AIProposalDTO,
   AIRunDTO,
+  AnalysisRecordDTO,
+  ApprovalDTO,
+  AuditEventDTO,
+  BudgetOptimizationReportDTO,
   CommandExecutionResponse,
+  CommentDTO,
+  CommentThreadDTO,
   CreateAIRunPayload,
   CreateDesignModelPayload,
+  CreateEstimatePayload,
+  CreateMemoryPayload,
+  CreatePriceBookPayload,
+  DesignMemoryDTO,
+  DocumentDTO,
+  EnterpriseSettingsDTO,
+  EstimateRecordDTO,
+  ExtractPlanResponseDTO,
+  ImportIFC4ResponseDTO,
+  InvoiceDTO,
+  MaterialSpecDTO,
+  NotificationDTO,
+  PlanDTO,
+  PriceBookSummaryDTO,
+  ProgressUpdateDTO,
+  RFQDTO,
+  ScheduleRecordDTO,
+  SubscriptionDTO,
+  UsageSummaryDTO,
+  VendorDTO,
+  VisualDiffReportDTO,
+  WhatIfRequestPayload,
+  WhatIfResultDTO,
   CreateInvitationPayload,
   CreateOrganizationPayload,
   CreateProjectPayload,
@@ -366,5 +396,495 @@ export class ArchonApiClient {
       "POST",
       `/v1/orgs/${orgId}/projects/${projectId}/models/${modelId}/ai/proposals/${proposalId}/reject`
     );
+  }
+
+  // --- Phase 6: Performance Analysis, What-If, Optimization, Extraction & Project Design Memory
+  analyzeDesignModel(orgId: string, projectId: string, modelId: string): Promise<AnalysisRecordDTO> {
+    return this.request<AnalysisRecordDTO>(
+      "POST",
+      `/v1/orgs/${orgId}/projects/${projectId}/models/${modelId}/ai/analyze`
+    );
+  }
+
+  listDesignAnalyses(orgId: string, projectId: string, modelId: string): Promise<AnalysisRecordDTO[]> {
+    return this.request<AnalysisRecordDTO[]>(
+      "GET",
+      `/v1/orgs/${orgId}/projects/${projectId}/models/${modelId}/ai/analyses`
+    );
+  }
+
+  runWhatIfSimulation(
+    orgId: string,
+    projectId: string,
+    modelId: string,
+    payload: WhatIfRequestPayload
+  ): Promise<WhatIfResultDTO> {
+    return this.request<WhatIfResultDTO>(
+      "POST",
+      `/v1/orgs/${orgId}/projects/${projectId}/models/${modelId}/ai/what-if`,
+      { body: payload }
+    );
+  }
+
+  optimizeDesignModel(
+    orgId: string,
+    projectId: string,
+    modelId: string,
+    activeLevelId?: string | null
+  ): Promise<AIRunDTO> {
+    return this.request<AIRunDTO>(
+      "POST",
+      `/v1/orgs/${orgId}/projects/${projectId}/models/${modelId}/ai/optimize`,
+      { body: { active_level_id: activeLevelId ?? null } }
+    );
+  }
+
+  extractFloorPlan(
+    orgId: string,
+    projectId: string,
+    modelId: string,
+    payload: { filename: string; svg_content: string; active_level_id?: string | null }
+  ): Promise<ExtractPlanResponseDTO> {
+    return this.request<ExtractPlanResponseDTO>(
+      "POST",
+      `/v1/orgs/${orgId}/projects/${projectId}/models/${modelId}/ai/extract-plan`,
+      { body: payload }
+    );
+  }
+
+  listProjectMemories(orgId: string, projectId: string): Promise<DesignMemoryDTO[]> {
+    return this.request<DesignMemoryDTO[]>("GET", `/v1/orgs/${orgId}/projects/${projectId}/ai/memories`);
+  }
+
+  createProjectMemory(
+    orgId: string,
+    projectId: string,
+    payload: CreateMemoryPayload
+  ): Promise<DesignMemoryDTO> {
+    return this.request<DesignMemoryDTO>("POST", `/v1/orgs/${orgId}/projects/${projectId}/ai/memories`, {
+      body: payload,
+    });
+  }
+
+  deleteProjectMemory(orgId: string, projectId: string, memoryId: string): Promise<void> {
+    return this.request<void>("DELETE", `/v1/orgs/${orgId}/projects/${projectId}/ai/memories/${memoryId}`);
+  }
+
+  // --- Phase 7: Construction Engine (Materials, Price Books, BOQ, Estimates, VE & CPM Schedules)
+  listMaterialsCatalog(
+    orgId: string,
+    params?: { category?: string; trade?: string; q?: string }
+  ): Promise<MaterialSpecDTO[]> {
+    const qs = new URLSearchParams();
+    if (params?.category) qs.set("category", params.category);
+    if (params?.trade) qs.set("trade", params.trade);
+    if (params?.q) qs.set("q", params.q);
+    const suffix = qs.toString() ? `?${qs.toString()}` : "";
+    return this.request<MaterialSpecDTO[]>("GET", `/v1/orgs/${orgId}/construction/materials${suffix}`);
+  }
+
+  listPriceBooks(orgId: string): Promise<PriceBookSummaryDTO[]> {
+    return this.request<PriceBookSummaryDTO[]>("GET", `/v1/orgs/${orgId}/construction/price-books`);
+  }
+
+  createPriceBook(orgId: string, payload: CreatePriceBookPayload): Promise<PriceBookSummaryDTO> {
+    return this.request<PriceBookSummaryDTO>("POST", `/v1/orgs/${orgId}/construction/price-books`, {
+      body: payload,
+    });
+  }
+
+  deletePriceBook(orgId: string, priceBookId: string): Promise<void> {
+    return this.request<void>("DELETE", `/v1/orgs/${orgId}/construction/price-books/${priceBookId}`);
+  }
+
+  createConstructionEstimate(
+    orgId: string,
+    projectId: string,
+    modelId: string,
+    payload: CreateEstimatePayload = {}
+  ): Promise<EstimateRecordDTO> {
+    return this.request<EstimateRecordDTO>(
+      "POST",
+      `/v1/orgs/${orgId}/projects/${projectId}/models/${modelId}/construction/estimate`,
+      { body: payload }
+    );
+  }
+
+  listConstructionEstimates(
+    orgId: string,
+    projectId: string,
+    modelId: string
+  ): Promise<EstimateRecordDTO[]> {
+    return this.request<EstimateRecordDTO[]>(
+      "GET",
+      `/v1/orgs/${orgId}/projects/${projectId}/models/${modelId}/construction/estimates`
+    );
+  }
+
+  async downloadEstimateCsv(
+    orgId: string,
+    projectId: string,
+    modelId: string,
+    estimateId: string
+  ): Promise<string> {
+    const token = this.getToken ? await this.getToken() : null;
+    const headers: Record<string, string> = {};
+    if (token) headers.Authorization = `Bearer ${token}`;
+    const res = await this.fetchImpl(
+      `${this.baseUrl}/v1/orgs/${orgId}/projects/${projectId}/models/${modelId}/construction/estimates/${estimateId}/export.csv`,
+      { method: "GET", headers }
+    );
+    if (!res.ok) {
+      throw new Error(`CSV export failed with HTTP ${res.status}`);
+    }
+    return res.text();
+  }
+
+  optimizeConstructionBudget(
+    orgId: string,
+    projectId: string,
+    modelId: string,
+    payload: { target_budget: number; region_code?: string; price_book_id?: string | null }
+  ): Promise<BudgetOptimizationReportDTO> {
+    return this.request<BudgetOptimizationReportDTO>(
+      "POST",
+      `/v1/orgs/${orgId}/projects/${projectId}/models/${modelId}/construction/budget-optimize`,
+      { body: payload }
+    );
+  }
+
+  createConstructionSchedule(
+    orgId: string,
+    projectId: string,
+    modelId: string,
+    payload: { start_date?: string | null; region_code?: string } = {}
+  ): Promise<ScheduleRecordDTO> {
+    return this.request<ScheduleRecordDTO>(
+      "POST",
+      `/v1/orgs/${orgId}/projects/${projectId}/models/${modelId}/construction/schedule`,
+      { body: payload }
+    );
+  }
+
+  listConstructionSchedules(
+    orgId: string,
+    projectId: string,
+    modelId: string
+  ): Promise<ScheduleRecordDTO[]> {
+    return this.request<ScheduleRecordDTO[]>(
+      "GET",
+      `/v1/orgs/${orgId}/projects/${projectId}/models/${modelId}/construction/schedules`
+    );
+  }
+
+  // --- Phase 8: Collaboration, Approvals, Visual Diff, DXF/IFC4/PDF, Documents & Contractors
+  listCommentThreads(orgId: string, projectId: string, modelId: string): Promise<CommentThreadDTO[]> {
+    return this.request<CommentThreadDTO[]>(
+      "GET",
+      `/v1/orgs/${orgId}/projects/${projectId}/models/${modelId}/threads`
+    );
+  }
+
+  createCommentThread(
+    orgId: string,
+    projectId: string,
+    modelId: string,
+    payload: {
+      title: string;
+      body: string;
+      entity_id?: string | null;
+      level_entity_id?: string | null;
+      anchor_x_mm?: number | null;
+      anchor_y_mm?: number | null;
+    }
+  ): Promise<CommentThreadDTO> {
+    return this.request<CommentThreadDTO>(
+      "POST",
+      `/v1/orgs/${orgId}/projects/${projectId}/models/${modelId}/threads`,
+      { body: payload }
+    );
+  }
+
+  addThreadComment(
+    orgId: string,
+    projectId: string,
+    modelId: string,
+    threadId: string,
+    body: string
+  ): Promise<CommentDTO> {
+    return this.request<CommentDTO>(
+      "POST",
+      `/v1/orgs/${orgId}/projects/${projectId}/models/${modelId}/threads/${threadId}/comments`,
+      { body: { body } }
+    );
+  }
+
+  updateThreadStatus(
+    orgId: string,
+    projectId: string,
+    modelId: string,
+    threadId: string,
+    status: "open" | "resolved"
+  ): Promise<CommentThreadDTO> {
+    return this.request<CommentThreadDTO>(
+      "PATCH",
+      `/v1/orgs/${orgId}/projects/${projectId}/models/${modelId}/threads/${threadId}`,
+      { body: { status } }
+    );
+  }
+
+  listApprovals(orgId: string, projectId: string, modelId: string): Promise<ApprovalDTO[]> {
+    return this.request<ApprovalDTO[]>(
+      "GET",
+      `/v1/orgs/${orgId}/projects/${projectId}/models/${modelId}/approvals`
+    );
+  }
+
+  createApproval(
+    orgId: string,
+    projectId: string,
+    modelId: string,
+    payload: {
+      title: string;
+      stage: ApprovalDTO["stage"];
+      request_notes?: string;
+    }
+  ): Promise<ApprovalDTO> {
+    return this.request<ApprovalDTO>(
+      "POST",
+      `/v1/orgs/${orgId}/projects/${projectId}/models/${modelId}/approvals`,
+      { body: payload }
+    );
+  }
+
+  decideApproval(
+    orgId: string,
+    projectId: string,
+    modelId: string,
+    approvalId: string,
+    payload: { decision: "approved" | "changes_requested" | "rejected"; decision_notes?: string }
+  ): Promise<ApprovalDTO> {
+    return this.request<ApprovalDTO>(
+      "POST",
+      `/v1/orgs/${orgId}/projects/${projectId}/models/${modelId}/approvals/${approvalId}/decide`,
+      { body: payload }
+    );
+  }
+
+  getVisualDiff(
+    orgId: string,
+    projectId: string,
+    modelId: string,
+    fromRev: number,
+    toRev: number
+  ): Promise<VisualDiffReportDTO> {
+    return this.request<VisualDiffReportDTO>(
+      "GET",
+      `/v1/orgs/${orgId}/projects/${projectId}/models/${modelId}/diff?from_rev=${fromRev}&to_rev=${toRev}`
+    );
+  }
+
+  async downloadModelExport(
+    orgId: string,
+    projectId: string,
+    modelId: string,
+    format: "dxf" | "ifc4" | "pdf-sheet",
+    levelId?: string | null
+  ): Promise<Blob> {
+    const token = this.getToken ? await this.getToken() : null;
+    const headers: Record<string, string> = {};
+    if (token) headers.Authorization = `Bearer ${token}`;
+    const qs = levelId && format !== "ifc4" ? `?level_id=${encodeURIComponent(levelId)}` : "";
+    const res = await this.fetchImpl(
+      `${this.baseUrl}/v1/orgs/${orgId}/projects/${projectId}/models/${modelId}/exports/${format}${qs}`,
+      { method: "GET", headers }
+    );
+    if (!res.ok) {
+      throw new Error(`Export ${format} failed with HTTP ${res.status}`);
+    }
+    return res.blob();
+  }
+
+  importModelIFC4(
+    orgId: string,
+    projectId: string,
+    modelId: string,
+    payload: { filename: string; ifc_content: string; level_id?: string | null }
+  ): Promise<ImportIFC4ResponseDTO> {
+    return this.request<ImportIFC4ResponseDTO>(
+      "POST",
+      `/v1/orgs/${orgId}/projects/${projectId}/models/${modelId}/imports/ifc4`,
+      { body: payload }
+    );
+  }
+
+  listProjectDocuments(orgId: string, projectId: string): Promise<DocumentDTO[]> {
+    return this.request<DocumentDTO[]>("GET", `/v1/orgs/${orgId}/projects/${projectId}/documents`);
+  }
+
+  createProjectDocument(
+    orgId: string,
+    projectId: string,
+    payload: {
+      title: string;
+      category: string;
+      filename: string;
+      mime_type?: string;
+      content_text: string;
+      model_id?: string | null;
+    }
+  ): Promise<DocumentDTO> {
+    return this.request<DocumentDTO>("POST", `/v1/orgs/${orgId}/projects/${projectId}/documents`, {
+      body: payload,
+    });
+  }
+
+  deleteProjectDocument(orgId: string, projectId: string, documentId: string): Promise<void> {
+    return this.request<void>("DELETE", `/v1/orgs/${orgId}/projects/${projectId}/documents/${documentId}`);
+  }
+
+  listVendors(orgId: string): Promise<VendorDTO[]> {
+    return this.request<VendorDTO[]>("GET", `/v1/orgs/${orgId}/construction/vendors`);
+  }
+
+  createVendor(
+    orgId: string,
+    payload: {
+      name: string;
+      trade: string;
+      contact_name?: string;
+      contact_email?: string;
+      phone?: string;
+      region_code?: string;
+    }
+  ): Promise<VendorDTO> {
+    return this.request<VendorDTO>("POST", `/v1/orgs/${orgId}/construction/vendors`, { body: payload });
+  }
+
+  listRFQs(orgId: string, projectId: string): Promise<RFQDTO[]> {
+    return this.request<RFQDTO[]>("GET", `/v1/orgs/${orgId}/projects/${projectId}/construction/rfqs`);
+  }
+
+  createRFQ(
+    orgId: string,
+    projectId: string,
+    payload: { title: string; trade: string; vendor_id?: string | null; model_id?: string | null; notes?: string }
+  ): Promise<RFQDTO> {
+    return this.request<RFQDTO>("POST", `/v1/orgs/${orgId}/projects/${projectId}/construction/rfqs`, {
+      body: payload,
+    });
+  }
+
+  updateRFQ(
+    orgId: string,
+    projectId: string,
+    rfqId: string,
+    payload: { status?: RFQDTO["status"]; quoted_amount?: number | null; notes?: string }
+  ): Promise<RFQDTO> {
+    return this.request<RFQDTO>(
+      "PATCH",
+      `/v1/orgs/${orgId}/projects/${projectId}/construction/rfqs/${rfqId}`,
+      { body: payload }
+    );
+  }
+
+  listSiteProgress(orgId: string, projectId: string): Promise<ProgressUpdateDTO[]> {
+    return this.request<ProgressUpdateDTO[]>(
+      "GET",
+      `/v1/orgs/${orgId}/projects/${projectId}/construction/progress`
+    );
+  }
+
+  createSiteProgress(
+    orgId: string,
+    projectId: string,
+    payload: {
+      wbs_code: string;
+      task_name: string;
+      percent_complete: number;
+      status: ProgressUpdateDTO["status"];
+      notes?: string;
+      model_id?: string | null;
+    }
+  ): Promise<ProgressUpdateDTO> {
+    return this.request<ProgressUpdateDTO>(
+      "POST",
+      `/v1/orgs/${orgId}/projects/${projectId}/construction/progress`,
+      { body: payload }
+    );
+  }
+
+  // --- Phase 9: Commercial SaaS (Plans, Billing, Usage, Notifications, Admin & Enterprise)
+  listBillingPlans(): Promise<PlanDTO[]> {
+    return this.request<PlanDTO[]>("GET", "/v1/billing/plans");
+  }
+
+  getOrgSubscription(orgId: string): Promise<SubscriptionDTO> {
+    return this.request<SubscriptionDTO>("GET", `/v1/orgs/${orgId}/billing/subscription`);
+  }
+
+  changeOrgSubscription(
+    orgId: string,
+    payload: { plan_code: PlanDTO["code"]; billing_interval: "monthly" | "annual" }
+  ): Promise<SubscriptionDTO> {
+    return this.request<SubscriptionDTO>("POST", `/v1/orgs/${orgId}/billing/subscription`, {
+      body: payload,
+    });
+  }
+
+  getOrgUsage(orgId: string): Promise<UsageSummaryDTO> {
+    return this.request<UsageSummaryDTO>("GET", `/v1/orgs/${orgId}/billing/usage`);
+  }
+
+  listOrgInvoices(orgId: string): Promise<InvoiceDTO[]> {
+    return this.request<InvoiceDTO[]>("GET", `/v1/orgs/${orgId}/billing/invoices`);
+  }
+
+  listNotifications(orgId: string): Promise<NotificationDTO[]> {
+    return this.request<NotificationDTO[]>("GET", `/v1/orgs/${orgId}/notifications`);
+  }
+
+  markNotificationRead(orgId: string, notificationId: string): Promise<NotificationDTO> {
+    return this.request<NotificationDTO>(
+      "POST",
+      `/v1/orgs/${orgId}/notifications/${notificationId}/read`
+    );
+  }
+
+  markAllNotificationsRead(orgId: string): Promise<{ marked_read: number }> {
+    return this.request<{ marked_read: number }>("POST", `/v1/orgs/${orgId}/notifications/read-all`);
+  }
+
+  getAdminOverview(orgId: string): Promise<AdminOverviewDTO> {
+    return this.request<AdminOverviewDTO>("GET", `/v1/orgs/${orgId}/admin/overview`);
+  }
+
+  getEnterpriseSettings(orgId: string): Promise<EnterpriseSettingsDTO> {
+    return this.request<EnterpriseSettingsDTO>("GET", `/v1/orgs/${orgId}/enterprise`);
+  }
+
+  updateEnterpriseSettings(
+    orgId: string,
+    payload: Partial<Omit<EnterpriseSettingsDTO, "org_id" | "updated_at">>
+  ): Promise<EnterpriseSettingsDTO> {
+    return this.request<EnterpriseSettingsDTO>("PATCH", `/v1/orgs/${orgId}/enterprise`, {
+      body: payload,
+    });
+  }
+
+  listAuditEvents(orgId: string, limit = 100): Promise<AuditEventDTO[]> {
+    return this.request<AuditEventDTO[]>("GET", `/v1/orgs/${orgId}/audit/events?limit=${limit}`);
+  }
+
+  async downloadAuditCsv(orgId: string): Promise<string> {
+    const token = this.getToken ? await this.getToken() : null;
+    const headers: Record<string, string> = {};
+    if (token) headers.Authorization = `Bearer ${token}`;
+    const res = await this.fetchImpl(`${this.baseUrl}/v1/orgs/${orgId}/audit/export.csv`, {
+      method: "GET",
+      headers,
+    });
+    if (!res.ok) throw new Error(`Audit CSV export failed with HTTP ${res.status}`);
+    return res.text();
   }
 }

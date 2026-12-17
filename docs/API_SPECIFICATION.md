@@ -25,11 +25,11 @@
 | Revisions | `GET /v1/orgs/{org_id}/projects/{project_id}/models/{model_id}/revisions`, `POST .../named-versions` | 3 ✅ |
 | Validation | `POST /v1/models/{id}/validate` → report (integrity + geometry) | 2 |
 | AI | `POST/GET /v1/orgs/{org_id}/projects/{project_id}/models/{model_id}/ai/runs`, `POST .../ai/proposals/{proposal_id}/accept`, `POST .../ai/proposals/{proposal_id}/reject` | 5 ✅ |
-| Analysis | `POST /v1/models/{id}/analyses` (daylight/ventilation/energy) → job | 6 |
-| Construction | `POST /v1/models/{id}/boq`, `POST /v1/models/{id}/estimates`, price books | 7 |
-| Collaboration | comments, approvals | 8 |
-| Documents | `POST /v1/files` (presign), exports PDF/DXF/IFC → job | 8 |
-| Billing | plans, subscription, usage, webhooks `/v1/webhooks/{provider}` (signature-verified) | 9 |
+| Analysis & Intelligence | `POST/GET /v1/orgs/{org_id}/projects/{project_id}/models/{model_id}/ai/analyze` & `/ai/analyses` (daylight/ventilation/energy/advisory rules), `POST .../ai/what-if`, `POST .../ai/optimize`, `POST .../ai/extract-plan`, `GET/POST/DELETE /v1/orgs/{org_id}/projects/{project_id}/ai/memories` | 6 ✅ |
+| Construction | `GET /v1/orgs/{org_id}/construction/materials`, `GET/POST/DELETE /v1/orgs/{org_id}/construction/price-books`, `POST/GET /v1/orgs/{org_id}/projects/{project_id}/models/{model_id}/construction/estimate` & `/estimates`, `GET .../estimates/{estimate_id}/export.csv`, `POST .../construction/budget-optimize`, `POST/GET .../construction/schedule` & `/schedules` | 7 ✅ |
+| Collaboration | `GET/POST .../models/{model_id}/threads`, `POST .../threads/{thread_id}/comments`, `PATCH .../threads/{thread_id}`, `GET/POST .../models/{model_id}/approvals`, `POST .../approvals/{approval_id}/decide` (`DESIGN_APPROVE`), `GET .../models/{model_id}/diff?from_rev=&to_rev=` | 8 ✅ |
+| Documents & Interop | `GET .../models/{model_id}/exports/dxf`, `/exports/ifc4`, `/exports/pdf-sheet`, `POST .../imports/ifc4`, `GET/POST/DELETE .../projects/{project_id}/documents`, `GET .../documents/{id}/download`, `GET/POST/DELETE /v1/orgs/{org_id}/construction/vendors`, `GET/POST/PATCH .../construction/rfqs`, `GET/POST .../construction/progress` | 8 ✅ |
+| Billing & SaaS | `GET /v1/billing/plans`, `POST /v1/webhooks/stripe` (HMAC-SHA256 verified), `GET/POST /v1/orgs/{org_id}/billing/subscription`, `GET/POST .../billing/usage`, `GET .../billing/invoices`, `GET/POST .../notifications` & `/read-all`, `GET .../admin/overview`, `GET/PATCH .../enterprise`, `GET .../audit/events` & `/audit/export.csv` | 9 ✅ |
 | Jobs | `GET /v1/jobs/{id}` → `{status, progress, error_code, error_message, result}` | 1 |
 | Realtime | `GET /v1/ws` (WebSocket) | 3 |
 

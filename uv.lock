@@ -12,7 +12,9 @@ members = [
     "archon-ai",
     "archon-api",
     "archon-cbm",
+    "archon-construction",
     "archon-geometry",
+    "archon-interop",
     "archon-workspace",
 ]
 
@@ -76,6 +78,7 @@ version = "0.1.0"
 source = { editable = "packages/ai" }
 dependencies = [
     { name = "archon-cbm" },
+    { name = "archon-construction" },
     { name = "archon-geometry" },
     { name = "httpx" },
     { name = "ortools" },
@@ -85,6 +88,7 @@ dependencies = [
 [package.metadata]
 requires-dist = [
     { name = "archon-cbm", editable = "packages/cbm" },
+    { name = "archon-construction", editable = "packages/construction" },
     { name = "archon-geometry", editable = "packages/geometry" },
     { name = "httpx", specifier = ">=0.28,<1" },
     { name = "ortools", specifier = ">=9.11,<10" },
@@ -99,7 +103,9 @@ dependencies = [
     { name = "alembic" },
     { name = "archon-ai" },
     { name = "archon-cbm" },
+    { name = "archon-construction" },
     { name = "archon-geometry" },
+    { name = "archon-interop" },
     { name = "asyncpg" },
     { name = "fastapi" },
     { name = "geoalchemy2" },
@@ -117,7 +123,9 @@ requires-dist = [
     { name = "alembic", specifier = ">=1.14,<2" },
     { name = "archon-ai", editable = "packages/ai" },
     { name = "archon-cbm", editable = "packages/cbm" },
+    { name = "archon-construction", editable = "packages/construction" },
     { name = "archon-geometry", editable = "packages/geometry" },
+    { name = "archon-interop", editable = "packages/interop" },
     { name = "asyncpg", specifier = ">=0.30,<1" },
     { name = "fastapi", specifier = ">=0.115,<1" },
     { name = "geoalchemy2", specifier = ">=0.15,<1" },
@@ -142,6 +150,23 @@ dependencies = [
 requires-dist = [{ name = "pydantic", specifier = ">=2.9,<3" }]
 
 [[package]]
+name = "archon-construction"
+version = "0.1.0"
+source = { editable = "packages/construction" }
+dependencies = [
+    { name = "archon-cbm" },
+    { name = "archon-geometry" },
+    { name = "pydantic" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "archon-cbm", editable = "packages/cbm" },
+    { name = "archon-geometry", editable = "packages/geometry" },
+    { name = "pydantic", specifier = ">=2.9" },
+]
+
+[[package]]
 name = "archon-geometry"
 version = "1.0.0"
 source = { editable = "packages/geometry" }
@@ -159,6 +184,23 @@ requires-dist = [
 ]
 
 [[package]]
+name = "archon-interop"
+version = "0.1.0"
+source = { editable = "packages/interop" }
+dependencies = [
+    { name = "archon-cbm" },
+    { name = "archon-geometry" },
+    { name = "pydantic" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "archon-cbm", editable = "packages/cbm" },
+    { name = "archon-geometry", editable = "packages/geometry" },
+    { name = "pydantic", specifier = ">=2.9" },
+]
+
+[[package]]
 name = "archon-workspace"
 version = "0.0.0"
 source = { virtual = "." }
@@ -166,7 +208,9 @@ dependencies = [
     { name = "archon-ai" },
     { name = "archon-api" },
     { name = "archon-cbm" },
+    { name = "archon-construction" },
     { name = "archon-geometry" },
+    { name = "archon-interop" },
 ]
 
 [package.dev-dependencies]
@@ -184,7 +228,9 @@ requires-dist = [
     { name = "archon-ai", editable = "packages/ai" },
     { name = "archon-api", editable = "apps/api" },
     { name = "archon-cbm", editable = "packages/cbm" },
+    { name = "archon-construction", editable = "packages/construction" },
     { name = "archon-geometry", editable = "packages/geometry" },
+    { name = "archon-interop", editable = "packages/interop" },
 ]
 
 [package.metadata.requires-dev]

@@ -10,6 +10,7 @@ import { IS_CLERK_CONFIGURED, useArchonAuth } from "@/lib/auth";
 import { useArchonClient } from "@/lib/api";
 import { useOrgStore } from "@/lib/org-store";
 import { OrgSwitcher } from "@/components/OrgSwitcher";
+import { NotificationBell } from "@/components/NotificationBell";
 
 export default function AppShellLayout({
   children,
@@ -84,6 +85,9 @@ export default function AppShellLayout({
     { href: "/dashboard", label: "Projects" },
     { href: "/settings/organization", label: "Organization" },
     { href: "/settings/team", label: "Team" },
+    { href: "/settings/billing", label: "Billing" },
+    { href: "/settings/enterprise", label: "Enterprise" },
+    { href: "/admin", label: "Admin" },
   ];
 
   return (
@@ -118,6 +122,7 @@ export default function AppShellLayout({
           </div>
 
           <div className="flex items-center gap-3">
+            {activeOrgId && <NotificationBell orgId={activeOrgId} />}
             {orgsQuery.data && orgsQuery.data.length > 0 && (
               <OrgSwitcher organizations={orgsQuery.data} activeOrgId={activeOrgId} />
             )}

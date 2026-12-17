@@ -13,7 +13,8 @@ Tests verify:
 from __future__ import annotations
 
 import uuid
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
+from decimal import Decimal
 
 import pytest
 from geoalchemy2.elements import WKTElement
@@ -24,8 +25,27 @@ from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker
 from archon_api.core.db.models_registry import TENANT_RLS_TABLES
 from archon_api.core.db.tenancy import TenantContext, tenant_transaction, unscoped_transaction
 from archon_api.core.ids import new_uuid7
-from archon_api.modules.ai.models import AIProposal, AIRun, AIToolInvocation
+from archon_api.modules.ai.models import (
+    AIAnalysisRecord,
+    AIDesignMemory,
+    AIProposal,
+    AIRun,
+    AIToolInvocation,
+)
 from archon_api.modules.audit.api import record_audit_event
+from archon_api.modules.billing.models import (
+    EnterpriseSettingsRecord,
+    InvoiceRecord,
+    NotificationRecord,
+    SubscriptionRecord,
+    UsageEventRecord,
+)
+from archon_api.modules.construction.models import (
+    EstimateRecord,
+    PriceBookRecord,
+    PriceItemRecord,
+    ScheduleRecord,
+)
 from archon_api.modules.design.models import (
     ChangesetRecord,
     DesignLevelRow,
@@ -40,6 +60,15 @@ from archon_api.modules.identity.models import ApiKey, User
 from archon_api.modules.platform.models import IdempotencyKey, Job, OutboxEvent
 from archon_api.modules.projects.models import Building, Plot, Project, ProjectMember, Site
 from archon_api.modules.tenancy.models import Invitation, Membership, Organization
+from archon_api.modules.workflows.models import (
+    ApprovalRecord,
+    CommentRecord,
+    CommentThreadRecord,
+    DocumentRecord,
+    ProgressUpdateRecord,
+    RFQRecord,
+    VendorRecord,
+)
 
 pytestmark = pytest.mark.integration
 
@@ -90,7 +119,8 @@ async def test_pg_catalog_proves_force_rls_on_all_tenant_tables(migrator_engine:
                         WHERE column_name = 'org_id'
                           AND table_schema IN (
                               'identity', 'tenancy', 'project', 'design',
-                              'revision', 'ai', 'platform', 'audit'
+                              'revision', 'ai', 'construction', 'collab',
+                              'document', 'billing', 'platform', 'audit'
                           )
                           AND table_name NOT LIKE 'events_%'
                         """
@@ -352,6 +382,224 @@ async def _seed_tenant(
                 changeset={"changeset_id": "c1", "base_revision": 0, "summary": "x", "ops": []},
                 validation_issues=[],
                 status="pending",
+            )
+        )
+        session.add(
+            AIDesignMemory(
+                id=new_uuid7(),
+                org_id=org_id,
+                project_id=project_id,
+                kind="preference",
+                content=f"Prefer south-facing living room {tag}",
+                tags=["daylight", "living"],
+                created_by_user_id=user_id,
+            )
+        )
+        session.add(
+            AIAnalysisRecord(
+                id=new_uuid7(),
+                org_id=org_id,
+                model_id=design_model_id,
+                model_revision=0,
+                content_hash=f"sha256-{tag}",
+                overall_score=82.5,
+                report={"overall_performance_score": 82.5},
+                created_by_user_id=user_id,
+            )
+        )
+        pb_id = new_uuid7()
+        session.add(
+            PriceBookRecord(
+                id=pb_id,
+                org_id=org_id,
+                code=f"PB-{tag.upper()}",
+                name=f"Price Book {tag}",
+                region_code="US-NAT",
+                base_region_code="US-NAT",
+                currency="USD",
+                version="1.0",
+                created_by_user_id=user_id,
+            )
+        )
+        await session.flush()
+        session.add(
+            PriceItemRecord(
+                id=new_uuid7(),
+                org_id=org_id,
+                price_book_id=pb_id,
+                item_code="04-WALL-EXT",
+                trade="masonry_walls",
+                description="Custom exterior wall",
+                unit="m2",
+                material_rate=Decimal("90.0000"),
+                labor_rate=Decimal("70.0000"),
+            )
+        )
+        session.add(
+            EstimateRecord(
+                id=new_uuid7(),
+                org_id=org_id,
+                model_id=design_model_id,
+                model_revision=0,
+                content_hash=f"sha256-{tag}",
+                price_book_code="US-NAT",
+                region_code="US-NAT",
+                currency="USD",
+                net_area_m2=80.0,
+                direct_subtotal=Decimal("100000.0000"),
+                estimated_low=Decimal("106920.0000"),
+                estimated_mid=Decimal("118800.0000"),
+                estimated_high=Decimal("136620.0000"),
+                cost_per_m2=Decimal("1485.0000"),
+                report={"estimated_mid": 118800.0},
+                created_by_user_id=user_id,
+            )
+        )
+        session.add(
+            ScheduleRecord(
+                id=new_uuid7(),
+                org_id=org_id,
+                model_id=design_model_id,
+                model_revision=0,
+                start_date=date(2026, 2, 2),
+                projected_end_date=date(2026, 4, 24),
+                total_working_days=60,
+                total_calendar_days=82,
+                schedule_payload={"total_working_days": 60},
+                created_by_user_id=user_id,
+            )
+        )
+        thread_id = new_uuid7()
+        session.add(
+            CommentThreadRecord(
+                id=thread_id,
+                org_id=org_id,
+                model_id=design_model_id,
+                title=f"Review {tag}",
+                status="open",
+                created_by_user_id=user_id,
+            )
+        )
+        await session.flush()
+        session.add(
+            CommentRecord(
+                id=new_uuid7(),
+                org_id=org_id,
+                thread_id=thread_id,
+                author_user_id=user_id,
+                body="Check door swing",
+            )
+        )
+        session.add(
+            ApprovalRecord(
+                id=new_uuid7(),
+                org_id=org_id,
+                model_id=design_model_id,
+                model_revision=0,
+                title="Schematic Sign-Off",
+                stage="schematic",
+                status="pending",
+                requested_by_user_id=user_id,
+            )
+        )
+        session.add(
+            DocumentRecord(
+                id=new_uuid7(),
+                org_id=org_id,
+                project_id=project_id,
+                model_id=design_model_id,
+                title="Spec Sheet",
+                category="specification",
+                filename=f"spec-{tag}.txt",
+                mime_type="text/plain",
+                content_sha256="0" * 64,
+                size_bytes=10,
+                version_number=1,
+                content_text="Spec notes",
+                uploaded_by_user_id=user_id,
+            )
+        )
+        session.add(
+            VendorRecord(
+                id=new_uuid7(),
+                org_id=org_id,
+                name=f"Builder {tag}",
+                trade="masonry_walls",
+            )
+        )
+        session.add(
+            RFQRecord(
+                id=new_uuid7(),
+                org_id=org_id,
+                project_id=project_id,
+                model_id=design_model_id,
+                title="Concrete Bid",
+                trade="superstructure",
+                status="draft",
+                created_by_user_id=user_id,
+            )
+        )
+        session.add(
+            ProgressUpdateRecord(
+                id=new_uuid7(),
+                org_id=org_id,
+                project_id=project_id,
+                model_id=design_model_id,
+                wbs_code="1.1",
+                task_name="Site Clearing",
+                percent_complete=50,
+                status="in_progress",
+                reported_by_user_id=user_id,
+            )
+        )
+        session.add(
+            SubscriptionRecord(
+                id=new_uuid7(),
+                org_id=org_id,
+                plan_code="pro",
+                status="active",
+                billing_interval="monthly",
+            )
+        )
+        session.add(
+            UsageEventRecord(
+                id=new_uuid7(),
+                org_id=org_id,
+                actor_user_id=user_id,
+                metric="ai_run",
+                quantity=2,
+            )
+        )
+        session.add(
+            InvoiceRecord(
+                id=new_uuid7(),
+                org_id=org_id,
+                invoice_number=f"INV-{tag.upper()}",
+                plan_code="pro",
+                status="paid",
+                currency="USD",
+                amount_due_cents=4900,
+                amount_paid_cents=4900,
+            )
+        )
+        session.add(
+            NotificationRecord(
+                id=new_uuid7(),
+                org_id=org_id,
+                user_id=user_id,
+                kind="billing",
+                title=f"Welcome {tag}",
+                body="Account active",
+            )
+        )
+        session.add(
+            EnterpriseSettingsRecord(
+                id=new_uuid7(),
+                org_id=org_id,
+                sso_enabled=False,
+                sso_provider="none",
+                data_residency_region="us-east",
+                audit_retention_days=365,
             )
         )
         session.add(Job(id=job_id, org_id=org_id, kind="snapshot.write", created_by_user_id=user_id))

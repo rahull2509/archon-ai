@@ -85,6 +85,16 @@ class Settings(BaseSettings):
     oidc_jwks_cache_ttl_s: int = Field(default=300, ge=30, le=3600)
     oidc_http_timeout_s: float = Field(default=5.0, gt=0.0, le=30.0)
 
+    # --- Commercial SaaS billing (Stripe-compatible, optional in local dev; fail-closed if unset)
+    stripe_api_key: SecretStr | None = Field(
+        default=None,
+        description="Optional Stripe secret API key injected from secrets manager.",
+    )
+    stripe_webhook_secret: SecretStr | None = Field(
+        default=None,
+        description="Webhook signing secret (whsec_...) for HMAC-SHA256 verification.",
+    )
+
     @field_validator("database_url", "migrator_database_url", mode="after")
     @classmethod
     def _validate_asyncpg_scheme(cls, value: SecretStr | None) -> SecretStr | None:
