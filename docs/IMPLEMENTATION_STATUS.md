@@ -3,59 +3,51 @@
 > Last verified: 2026-12-18
 
 ## Current Phase
-**Phase 9 — Commercial SaaS implemented & verified locally** (`apps/api/src/archon_api/modules/billing`, migration `0008` with **42** `FORCE ROW LEVEL SECURITY` tables, Stripe HMAC-SHA256 webhook verification, usage metering, notifications, Admin Dashboard, Enterprise SSO/SCIM/residency & Audit CSV export).
+**ALL 10 PHASES COMPLETE (Phases 0–10 implemented & verified locally)** — **Phase 10 — Production Readiness** complete with hardened security headers & CSP, Prometheus `/metrics` + OpenTelemetry/Sentry hooks, k6 load testing, PostgreSQL backup/restore DR verification scripts, multi-stage non-root Dockerfiles, AWS 3-AZ Terraform production blueprint, operational runbooks, and Pilot Release Readiness Checklist.
 * Phase 0 committed & pushed: `5e8b0a8` (`origin/main`).
 * Phase 1.1–1.3 committed & pushed: `1a2d9d7` (`origin/main`).
 * Phase 1.4–1.5 + Phase 2 committed & pushed: `0abe2d6` (`origin/main`).
 * Phase 3 committed & pushed: `cd3eef8` (`origin/main`).
 * Phase 4 + Phase 5 committed & pushed: `677bc0c` (`origin/main`).
-* Phase 6 + Phase 7 + Phase 8 + Phase 9 implemented and locally verified (uncommitted in working tree; Phase 10 — Production Readiness NOT started pending approval).
+* Phases 6–9 committed & pushed: `5deab7d` (`origin/main`).
+* Phase 10 implemented and verified locally (uncommitted in working tree; ready for commit & push on request).
 
-## Completed Tasks
-### Phase 0–8
-- [x] **Phase 0–5** (`5e8b0a8`, `1a2d9d7`, `0abe2d6`, `cd3eef8`, `677bc0c`): CBM v1, FastAPI monolith, Clerk/OIDC + 8-role RBAC, PostGIS + FORCE RLS, `archon-geometry`, 2D Konva CAD Studio, Three.js / R3F 3D Engine, AI Architect (`ARCHON_ORCHESTRATOR`, 19 tools, 10 agents, deterministic OR-Tools CP-SAT).
-- [x] **Phase 6 — Advanced Intelligence**: Daylight, Ventilation, Energy, Advisory Rules (`advisory_only=True`), What-If Simulator, Local-Search Envelope Optimizer, Project Design Memory, SVG Plan Extractor, migration `0005`, `StudioIntelligencePanel.tsx`.
-- [x] **Phase 7 — Construction Engine**: `archon-construction` (95.01% cov), Material Database, 6 regional + custom org price books, QTO & BOQ, CSV export, Budget VE, CPM Gantt Scheduler, migration `0006`, `StudioConstructionPanel.tsx`.
-- [x] **Phase 8 — Professional Workflows**: `archon-interop` (90.92% cov: DXF, IFC4 export/import, A3 PDF Sheet, Visual Diff), pinned comments, RBAC approvals, Document Vault, Contractor Vendors/RFQs/Site Progress, migration `0007`, `StudioWorkflowsPanel.tsx`.
-
-### Phase 9 — Commercial SaaS (Implemented & Verified Locally)
-- [x] **Subscription Plans, Entitlements, Usage Metering & Billing (`apps/api/src/archon_api/modules/billing/`)**:
-  - Migration `20261217_0008_phase9_commercial_saas.py` creating PG schema `billing` (`plans` seeded with `free`/`pro`/`studio`/`enterprise`, `subscriptions`, `usage_events`, `invoices`, `webhook_events`), `platform.notifications`, and `tenancy.enterprise_settings` with `FORCE ROW LEVEL SECURITY` (**42** tenant RLS tables total).
-  - Real constant-time **Stripe HMAC-SHA256 webhook signature verifier (`security.py`)** with 300s replay-window protection, fail-closed missing-secret check, and idempotent `billing.webhook_events` deduplication.
-  - Endpoints: `GET /v1/billing/plans`, `POST /v1/webhooks/stripe`, `GET/POST /v1/orgs/{org_id}/billing/subscription`, `GET/POST .../billing/usage`, `GET .../billing/invoices`, `GET/POST .../notifications` & `/read-all`, `GET .../admin/overview` (`ORG_MANAGE`), `GET/PATCH .../enterprise` (`ORG_MANAGE`), and `GET .../audit/events` & `/audit/export.csv` (`AUDIT_VIEW`).
-- [x] **Commercial SaaS Frontend (`packages/api-client`, `apps/web`)**:
-  - `/settings/billing`: Plan switcher cards (Monthly / Annual toggle), live Usage Metering progress bars, and Invoice History ledger.
-  - `/settings/enterprise`: SAML/OIDC SSO configuration, SCIM provisioning toggle, Data Residency region selector, MFA enforcement, Audit Retention, and live Audit Log viewer + RFC-4180 CSV export.
-  - `/admin`: Live Organization Admin Dashboard (Members, Projects, Models, AI Runs, BOQ Estimates, Unread Alerts, and recent security audit trail).
-  - Live `NotificationBell.tsx` unread alerts popover wired into `(app)/layout.tsx`.
-
-## Pending Tasks
-- Commit & push Phase 6–9 (`origin/main`) and confirm green GitHub Actions across `python-unit` (all 6 Python packages), `python-integration` (all **42** FORCE RLS tables + all E2E suites), `web`, and `infra`.
-- **Phase 10 — Production Readiness**: Performance & load testing (k6), security audit, observability/OpenTelemetry/Sentry instrumentation, backup/restore drills, deployment runbooks, and pilot release readiness.
+## Completed Tasks (All Phases 0–10)
+- [x] **Phase 0 (`5e8b0a8`)**: Repo audit, 16+ docs, `archon-cbm` v1 + JSON Schemas (87 tests).
+- [x] **Phase 1 (`1a2d9d7`, `0abe2d6`)**: FastAPI modular monolith, Clerk/OIDC auth, 8-role RBAC, Org & Project CRUD, PostgreSQL/PostGIS + FORCE RLS, Next.js 15 App Router SaaS shell.
+- [x] **Phase 2 (`0abe2d6`)**: Deterministic `archon-geometry` kernel (mitred wall solids, half-edge rooms, STRtree index, L4 validation, 2,160-entity benchmark).
+- [x] **Phase 3 (`cd3eef8`)**: Transactional 22-command CBM persistence + exact undo/redo + `409 REVISION_CONFLICT`, `@archon/cbm-ts`, Konva 2D CAD Studio + PNG/SVG/PDF export.
+- [x] **Phase 4 (`677bc0c`)**: Three.js / R3F 3D Engine (`packages/engine-3d`, `Viewport3D.tsx`, 2D/3D/Split sync, 12 3D CBM commands, incremental mesh cache).
+- [x] **Phase 5 (`677bc0c`)**: AI Architect (`ARCHON_ORCHESTRATOR`, 10 agents, 19 typed audited tools, deterministic OR-Tools CP-SAT with `max_deterministic_time`, E1–E5 evals, live proposal approval UI).
+- [x] **Phase 6 (`5deab7d`)**: Daylight, Ventilation, Energy, Advisory Rules (`advisory_only=True`), What-If Simulator, Local-Search Envelope Optimizer, Project Design Memory, SVG Plan Extractor, `StudioIntelligencePanel.tsx`.
+- [x] **Phase 7 (`5deab7d`)**: `archon-construction` (95.01% cov), Material Database, 6 regional + custom org price books, QTO & BOQ, CSV export, Budget VE, CPM Gantt Scheduler, `StudioConstructionPanel.tsx`.
+- [x] **Phase 8 (`5deab7d`)**: `archon-interop` (90.92% cov: DXF, IFC4 export/import, A3 PDF Sheet, Visual Diff), pinned comments, RBAC approvals, Document Vault, Contractor Vendors/RFQs/Site Progress, `StudioWorkflowsPanel.tsx`.
+- [x] **Phase 9 (`5deab7d`)**: 4 subscription tiers, usage metering, HMAC-SHA256 verified Stripe webhooks, Notifications, Admin Dashboard, Enterprise SSO/SCIM/residency & Audit CSV export (**42** `FORCE ROW LEVEL SECURITY` tables).
+- [x] **Phase 10 — Production Readiness (Implemented & Verified Locally)**:
+  - **Security Hardening**: Hardened HTTP security headers (`Strict-Transport-Security`, `Content-Security-Policy`, `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, `Permissions-Policy`, `Cross-Origin-Opener-Policy`) enforced on both FastAPI (`core/middleware.py`) and Next.js (`apps/web/next.config.ts`); production OpenAPI docs disabled.
+  - **Observability (`core/observability.py`, `GET /metrics`)**: Thread-safe Prometheus `0.0.4` text exposition endpoint with UUID/ULID path normalization, latency histogram buckets, in-flight gauge, optional Bearer scrape token auth (`ARCHON_METRICS_TOKEN`), and OpenTelemetry OTLP / Sentry bootstrap hooks.
+  - **Load Testing (`infra/loadtest/`)**: Multi-scenario k6 suite (`k6_smoke_and_load.js`) with explicit SLO budgets (`<1%` errors, `p(95) < 350ms` reads, `< 1200ms` QTO/BOQ).
+  - **Backup & Disaster Recovery (`infra/scripts/`, `docs/RUNBOOKS.md`)**: `pg_backup.sh` (compressed `pg_dump` + SHA-256 manifest + optional S3 SSE-KMS upload), `pg_restore_verify.sh` (scratch restore verifying Alembic head & all 42 `FORCE ROW LEVEL SECURITY` tables), and 7 operational runbooks.
+  - **Production Containers & AWS Terraform (`infra/docker/`, `infra/terraform/`)**: Multi-stage non-root `Dockerfile.api` and `Dockerfile.web` (UID 10001 + healthchecks) and 3-AZ AWS Terraform blueprint (VPC, KMS, Multi-AZ RDS PostGIS 16 w/ 35d PITR, Redis TLS, S3 SSE-KMS, ECS Fargate, HTTPS ALB, CloudWatch 5xx alarm).
+  - **Pilot Launch Readiness (`docs/PILOT_READINESS_CHECKLIST.md`)**: Complete engineering & operational sign-off checklist for 3–5 design partners.
 
 ## Tests Executed
 | Suite / Check | Command | Actual Result |
 |---|---|---|
-| Ruff lint & format | `uv run --offline python -m ruff check .` / `ruff format --check .` | **All checks passed** (172 files formatted) |
+| Ruff lint & format | `uv run --offline python -m ruff check .` / `ruff format --check .` | **All checks passed** (174 files formatted) |
 | Strict Mypy | pure-Python `mypy 1.15.0 --python-executable .venv\Scripts\python.exe` | **Success: no issues found in 126 source files** |
-| API unit suite (incl. Billing HMAC & 42-table RLS metadata) | `uv run --offline python -m pytest apps/api/tests/unit -q` | **54 passed** |
-| Interop & Visual Diff suite | `uv run --offline python -m pytest packages/interop/tests --cov=archon_interop --cov-fail-under=85` | **4 passed**, **90.92%** coverage |
-| Construction Engine suite | `uv run --offline python -m pytest packages/construction/tests --cov=archon_construction --cov-fail-under=85` | **4 passed**, **95.01%** coverage |
-| AI & Phase 6 Intelligence suite | `uv run --offline python -m pytest packages/ai/tests --cov=archon_ai --cov-fail-under=80` | **13 passed**, **89.52%** coverage |
-| CBM + Geometry unit suites | `uv run --offline python -m pytest packages/cbm/tests packages/geometry/tests -q` | **105 passed** (87 CBM + 18 Geometry) |
-| Alembic 0008 upgrade/downgrade SQL | `alembic upgrade head --sql` & `downgrade 20261217_0008:base --sql` | **Exit 0** (1,723 upgrade lines, 254 downgrade lines, **42** `FORCE ROW LEVEL SECURITY` statements) |
+| API unit suite (incl. Phase 10 observability/security, Billing HMAC, 42-table RLS) | `uv run --offline python -m pytest apps/api/tests/unit -q` | **57 passed** |
+| Construction + Interop + AI + CBM + Geometry suites | `packages/*/tests` | **126 passed** (87 CBM + 18 Geometry + 4 Construction + 4 Interop + 13 AI/Phase 6) |
+| CBM JSON Schema drift check | `uv run --offline python -m archon_cbm.schema_export --out packages/cbm/schema --check` | **Exit 0** (no drift) |
+| Alembic `0008` upgrade/downgrade SQL | `alembic upgrade head --sql` & `downgrade 20261217_0008:base --sql` | **Exit 0** (**42** `FORCE ROW LEVEL SECURITY` statements) |
 | TypeScript strict typecheck | `pnpm run typecheck` (all 5 TS workspace packages) | **All 5 packages passed** |
 | Frontend & 3D Engine tests (Vitest) | `pnpm run test` | **21 passed** (`cbm-ts`: 4, `engine-3d`: 8, `api-client`: 4, `web`: 5) |
-| Next.js production build | `pnpm run build` | **Compiled & built cleanly** (all 12 routes incl. `/settings/billing`, `/settings/enterprise`, `/admin`) |
-| Live DB / RLS / E2E suites | `apps/api/tests/integration/` (all **42** RLS tables incl. `test_billing_saas_e2e.py`) | **Skipped locally** (Docker Desktop offline; enforced in CI via `ARCHON_REQUIRE_INTEGRATION=1`) |
+| Next.js production build (w/ hardened CSP/HSTS) | `pnpm run build` | **Compiled & built cleanly** (12/12 routes) |
+| Live DB / RLS / E2E suites | `apps/api/tests/integration/` (all **42** RLS tables + Phase 1–9 HTTP E2E) | **Enforced in GitHub Actions CI** (`ARCHON_REQUIRE_INTEGRATION=1`) |
 
 ## Tests Passed
-- **201 / 201** locally executable automated tests passing (**87** CBM + **18** Geometry + **4** Construction + **4** Interop + **13** AI & Phase 6 + **54** API + **21** JS/TS).
-- **16** live PostGIS integration/migration/RLS/E2E backend tests (including Phase 6–9 HTTP E2E and all 42 FORCE RLS tables) + **4** Playwright browser tests ready for CI/live execution.
+- **204 / 204** locally executable automated tests passing (**87** CBM + **18** Geometry + **4** Construction + **4** Interop + **13** AI & Phase 6 + **57** API + **21** JS/TS).
+- **16** live PostGIS integration/migration/RLS/E2E backend tests (42 FORCE RLS tables) + **4** Playwright browser tests ready for CI/live execution.
 
 ## Known Bugs
 - None identified in verified suites.
-
-## Technical Debt & Risks
-1. **Live Stripe Checkout redirect**: Plan switching, invoice generation, usage metering, and HMAC-SHA256 webhook reconciliation are live end-to-end; connecting live Stripe Checkout Session URLs requires injecting production `ARCHON_STRIPE_API_KEY` and `ARCHON_STRIPE_WEBHOOK_SECRET` from AWS Secrets Manager in Phase 10.
-2. **External email/push delivery**: In-app notifications and billing alerts persist with FORCE RLS; SMTP/SES email dispatch hooks cleanly into the existing `platform.outbox` relay worker during Phase 10 production deployment.

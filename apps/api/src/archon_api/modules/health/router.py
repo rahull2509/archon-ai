@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import hmac
 import logging
 
 from fastapi import APIRouter, Request, Response, status
@@ -10,6 +11,8 @@ from fastapi import APIRouter, Request, Response, status
 from archon_api import __version__
 from archon_api.core.config import Settings
 from archon_api.core.db.engine import check_db_ready
+from archon_api.core.errors import NotFoundError, UnauthorizedError
+from archon_api.core.observability import MetricsRegistry
 from archon_api.core.redis import check_redis_ready
 from archon_api.modules.health.schemas import DependencyCheck, HealthResponse, ReadinessResponse
 
@@ -74,4 +77,25 @@ async def readiness(request: Request, response: Response) -> ReadinessResponse:
         service=settings.service_name,
         version=__version__,
         checks=checks,
+    )
+
+
+@router.get("/metrics", include_in_schema=False)
+async def prometheus_metrics(request: Request) -> Response:
+    """Prometheus scrape endpoint (0.0.4 text format), optionally Bearer-token protected."""
+    settings: Settings = request.app.state.settings
+    if not settings.metrics_enabled:
+        raise NotFoundError("Metrics endpoint disabled.", code="METRICS_DISABLED")
+
+    if settings.metrics_token is not None:
+        expected = settings.metrics_token.get_secret_value()
+        auth_hdr = request.headers.get("Authorization", "")
+        token = auth_hdr[7:].strip() if auth_hdr.startswith("Bearer ") else ""
+        if not token or not hmac.compare_digest(token, expected):
+            raise UnauthorizedError("Invalid or missing metrics scrape token.", code="UNAUTHORIZED")
+
+    metrics: MetricsRegistry = request.app.state.metrics
+    return Response(
+        content=metrics.render_prometheus(),
+        media_type="text/plain; version=0.0.4; charset=utf-8",
     )

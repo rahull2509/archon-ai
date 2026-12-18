@@ -95,6 +95,23 @@ class Settings(BaseSettings):
         description="Webhook signing secret (whsec_...) for HMAC-SHA256 verification.",
     )
 
+    # --- Phase 10: Observability & Production Security
+    metrics_enabled: bool = True
+    metrics_token: SecretStr | None = Field(
+        default=None,
+        description="Optional Bearer token required to scrape /metrics in staging/production.",
+    )
+    otel_exporter_otlp_endpoint: str | None = Field(
+        default=None,
+        description="Optional OpenTelemetry OTLP collector endpoint.",
+    )
+    sentry_dsn: SecretStr | None = Field(
+        default=None,
+        description="Optional Sentry DSN injected via AWS Secrets Manager.",
+    )
+    sentry_traces_sample_rate: float = Field(default=0.1, ge=0.0, le=1.0)
+    hsts_max_age_seconds: int = Field(default=63072000, ge=0)
+
     @field_validator("database_url", "migrator_database_url", mode="after")
     @classmethod
     def _validate_asyncpg_scheme(cls, value: SecretStr | None) -> SecretStr | None:

@@ -16,7 +16,7 @@
 
 | Area | Endpoints | Phase |
 |---|---|---|
-| Health | `GET /healthz` (liveness), `GET /readyz` (DB+Redis) | 1 ✅ |
+| Health & Metrics | `GET /healthz` (liveness), `GET /readyz` (DB+Redis), `GET /metrics` (Prometheus 0.0.4, optional Bearer auth) | 10 ✅ |
 | Identity | `GET /v1/me`, `PATCH /v1/me`, `GET /v1/me/sessions` | 1 ✅ |
 | Orgs & RBAC | `POST /v1/orgs`, `GET /v1/orgs`, `GET/PATCH /v1/orgs/{org_id}`, `POST /v1/orgs/{org_id}/switch`, `GET/PATCH/DELETE /v1/orgs/{org_id}/members/{uid}`, `POST/GET/DELETE /v1/orgs/{org_id}/invitations`, `POST /v1/invitations/accept` | 1 ✅ |
 | Projects | `GET/POST /v1/orgs/{org_id}/projects` (cursor pagination, `q`, `status`, `sort_by`, `sort_order`), `GET/PATCH/DELETE /v1/orgs/{org_id}/projects/{project_id}`, `POST .../archive`, `POST .../restore`, `GET/POST/PATCH/DELETE .../members` | 1 ✅ |

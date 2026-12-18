@@ -18,6 +18,7 @@ from archon_api.core.db.engine import create_runtime_engine, create_session_fact
 from archon_api.core.errors import register_exception_handlers
 from archon_api.core.logging import configure_logging
 from archon_api.core.middleware import RequestContextMiddleware
+from archon_api.core.observability import MetricsRegistry, init_observability
 from archon_api.core.rate_limit import RateLimiter
 from archon_api.core.redis import create_redis_client
 from archon_api.modules.ai.api import router as ai_router
@@ -69,6 +70,7 @@ def create_app(
         app.state.redis_client = redis_conn
         app.state.auth_provider = auth
         app.state.rate_limiter = RateLimiter()
+        app.state.observability_status = init_observability(cfg)
 
         logger.info(
             "api_startup",
@@ -100,8 +102,9 @@ def create_app(
         openapi_url="/openapi.json" if cfg.environment.value != "production" else None,
     )
 
-    # Set settings eagerly so non-lifespan access (e.g. schema generation) always finds it.
+    # Set settings & metrics eagerly so non-lifespan access always finds them.
     app.state.settings = cfg
+    app.state.metrics = MetricsRegistry()
 
     app.add_middleware(
         CORSMiddleware,
@@ -114,6 +117,7 @@ def create_app(
     app.add_middleware(
         RequestContextMiddleware,
         max_request_body_bytes=cfg.max_request_body_bytes,
+        hsts_max_age_seconds=cfg.hsts_max_age_seconds,
     )
 
     register_exception_handlers(app)

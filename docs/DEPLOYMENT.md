@@ -1,6 +1,12 @@
 # ARCHON AI — Deployment
 
-> Status: **Design** (Phase 0). Implemented: local infrastructure compose file (`infra/docker/docker-compose.yml`) for PostGIS + Redis. Terraform and app containers arrive in Phase 1 / Phase 10.
+> Status: **Production Blueprint Implemented (Phase 10)**.
+> - Local PostGIS/Redis Compose: `infra/docker/docker-compose.yml`
+> - Production Non-Root Multi-Stage Dockerfiles: `infra/docker/Dockerfile.api`, `infra/docker/Dockerfile.web`
+> - AWS 3-AZ Terraform IaC (VPC, KMS, Multi-AZ RDS PostGIS 16, ElastiCache Redis TLS, S3 SSE-KMS, ECS Cluster, HTTPS ALB, CloudWatch Alarm): `infra/terraform/`
+> - k6 Load Tests: `infra/loadtest/k6_smoke_and_load.js`
+> - Backup & DR Verification Scripts: `infra/scripts/pg_backup.sh`, `infra/scripts/pg_restore_verify.sh`
+> - Operational Runbooks & Pilot Launch Checklist: `docs/RUNBOOKS.md`, `docs/PILOT_READINESS_CHECKLIST.md`
 
 ## 1. Environments
 | Env | Purpose | Data |
