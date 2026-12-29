@@ -14,7 +14,7 @@ const SECURITY_HEADERS = [
       "style-src 'self' 'unsafe-inline'",
       "img-src 'self' data: blob: https://img.clerk.com",
       "font-src 'self' data:",
-      "connect-src 'self' http://localhost:8000 https://*.archon.ai https://*.clerk.accounts.dev https://*.clerk.com",
+      "connect-src 'self' http://localhost:8000 http://127.0.0.1:8000 https://*.archon.ai https://*.clerk.accounts.dev https://*.clerk.com",
       "worker-src 'self' blob:",
       "frame-ancestors 'none'",
     ].join("; "),

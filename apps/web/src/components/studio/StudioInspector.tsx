@@ -3,7 +3,8 @@
 import React, { useEffect, useState } from "react";
 import type { CommandExecutionResponse, DesignCommandType } from "@archon/api-client";
 import type { DoorKind, RoofKind, RoomFunction, WallKind, WindowKind } from "@archon/cbm-ts";
-import { distanceMm, formatLength, resolveDimensionEndpoints } from "@archon/cbm-ts";
+import { distanceMm, resolveDimensionEndpoints } from "@archon/cbm-ts";
+import { formatFriendlyLength } from "@/lib/friendly-messages";
 import { useStudioStore } from "@/lib/studio-store";
 import { StudioConstructionPanel } from "./StudioConstructionPanel";
 import { StudioCopilotPanel } from "./StudioCopilotPanel";
@@ -199,7 +200,7 @@ export function StudioInspector({
                 {(() => {
                   const ja = model.wall_joints[selectedWall.start_joint_id];
                   const jb = model.wall_joints[selectedWall.end_joint_id];
-                  return ja && jb ? formatLength(distanceMm(ja.position, jb.position), displayUnit) : "—";
+                  return ja && jb ? formatFriendlyLength(distanceMm(ja.position, jb.position), displayUnit) : "—";
                 })()}
               </span>
             </div>
@@ -755,7 +756,7 @@ export function StudioInspector({
             <p className="font-mono text-sm">
               {(() => {
                 const ep = resolveDimensionEndpoints(model, selectedDim);
-                return ep ? formatLength(distanceMm(ep.start, ep.end), displayUnit) : "—";
+                return ep ? formatFriendlyLength(distanceMm(ep.start, ep.end), displayUnit) : "—";
               })()}
             </p>
             <button

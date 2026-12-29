@@ -687,19 +687,22 @@ def _create_platform_and_audit_tables() -> None:
     )
 
     # Initial monthly partitions + default partition
-    op.execute(
-        sa.text(
-            """
-            CREATE TABLE audit.events_2026_12 PARTITION OF audit.events
-                FOR VALUES FROM ('2026-12-01 00:00:00+00') TO ('2027-01-01 00:00:00+00');
-            CREATE TABLE audit.events_2027_01 PARTITION OF audit.events
-                FOR VALUES FROM ('2027-01-01 00:00:00+00') TO ('2027-02-01 00:00:00+00');
-            CREATE TABLE audit.events_2027_02 PARTITION OF audit.events
-                FOR VALUES FROM ('2027-02-01 00:00:00+00') TO ('2027-03-01 00:00:00+00');
-            CREATE TABLE audit.events_default PARTITION OF audit.events DEFAULT;
-            """
-        )
-    )
+    for partition_sql in (
+        """
+        CREATE TABLE audit.events_2026_12 PARTITION OF audit.events
+            FOR VALUES FROM ('2026-12-01 00:00:00+00') TO ('2027-01-01 00:00:00+00')
+        """,
+        """
+        CREATE TABLE audit.events_2027_01 PARTITION OF audit.events
+            FOR VALUES FROM ('2027-01-01 00:00:00+00') TO ('2027-02-01 00:00:00+00')
+        """,
+        """
+        CREATE TABLE audit.events_2027_02 PARTITION OF audit.events
+            FOR VALUES FROM ('2027-02-01 00:00:00+00') TO ('2027-03-01 00:00:00+00')
+        """,
+        "CREATE TABLE audit.events_default PARTITION OF audit.events DEFAULT",
+    ):
+        op.execute(sa.text(partition_sql))
 
     # Append-only trigger on audit.events (propagates to partitions in PG 13+)
     op.execute(
@@ -712,11 +715,16 @@ def _create_platform_and_audit_tables() -> None:
                 RAISE EXCEPTION 'audit.events is append-only; % is forbidden', TG_OP
                     USING ERRCODE = '42501';
             END;
-            $$;
-
+            $$
+            """
+        )
+    )
+    op.execute(
+        sa.text(
+            """
             CREATE TRIGGER trg_audit_events_immutable
                 BEFORE UPDATE OR DELETE ON audit.events
-                FOR EACH ROW EXECUTE FUNCTION audit.prevent_mutation();
+                FOR EACH ROW EXECUTE FUNCTION audit.prevent_mutation()
             """
         )
     )

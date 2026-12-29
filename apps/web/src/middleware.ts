@@ -9,9 +9,11 @@ const isProtectedRoute = createRouteMatcher([
   "/settings(.*)",
   "/onboarding(.*)",
   "/invitations(.*)",
+  "/admin(.*)",
 ]);
 
 const hasClerkKey = Boolean(process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY?.trim());
+const isDemoAuthEnabled = !hasClerkKey && process.env.NEXT_PUBLIC_DEMO_AUTH_ENABLED === "true";
 
 const protectedHandler = hasClerkKey
   ? clerkMiddleware(async (auth, req) => {
@@ -20,8 +22,11 @@ const protectedHandler = hasClerkKey
       }
     })
   : (req: NextRequest) => {
-      // Fail closed when auth provider is not configured: redirect protected routes to /sign-in.
       if (isProtectedRoute(req)) {
+        if (isDemoAuthEnabled && req.cookies.get("archon_demo_token")?.value) {
+          return NextResponse.next();
+        }
+        // Fail closed when unauthenticated: redirect protected routes to /sign-in.
         return NextResponse.redirect(new URL("/sign-in", req.url));
       }
       return NextResponse.next();

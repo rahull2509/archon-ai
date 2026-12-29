@@ -22,7 +22,7 @@ import jwt
 from jwt import PyJWK, PyJWKSet
 from jwt.exceptions import InvalidTokenError, PyJWKError
 
-from archon_api.core.config import Settings
+from archon_api.core.config import Environment, Settings
 from archon_api.core.errors import ServiceUnavailableError, UnauthorizedError
 
 ALLOWED_JWT_ALGORITHMS: tuple[str, ...] = ("RS256", "RS384", "RS512", "ES256", "ES384", "EdDSA")
@@ -229,10 +229,86 @@ class ClerkAuthProvider(OIDCAuthProvider):
             )
 
 
+class LocalDemoAuthProvider:
+    """Dev/test-only HS256 JWT issuer & verifier for local demos when Clerk is disabled.
+
+    Never instantiated in staging or production (enforced by ``Settings`` validator and
+    ``build_auth_provider``).
+    """
+
+    provider_name: str = "demo"
+
+    def __init__(self, *, secret: str, issuer: str = "archon-local-demo") -> None:
+        if len(secret) < 16:
+            raise ValueError("Demo JWT secret must be at least 16 characters.")
+        self._secret = secret
+        self._issuer = issuer
+
+    def issue_token(
+        self,
+        *,
+        subject: str,
+        email: str,
+        full_name: str,
+        ttl_seconds: int = 43_200,
+    ) -> str:
+        now = int(time.time())
+        payload: dict[str, Any] = {
+            "iss": self._issuer,
+            "sub": subject,
+            "email": email,
+            "name": full_name,
+            "sid": f"demo_sess_{uuid.uuid4().hex[:16]}",
+            "iat": now,
+            "exp": now + ttl_seconds,
+        }
+        return str(jwt.encode(payload, self._secret, algorithm="HS256"))
+
+    async def verify_token(self, token: str) -> VerifiedToken:
+        if not token or not token.strip():
+            raise UnauthorizedError("Missing bearer token.", code="MISSING_TOKEN")
+        try:
+            claims: dict[str, Any] = jwt.decode(
+                token,
+                self._secret,
+                algorithms=["HS256"],
+                issuer=self._issuer,
+                options={"require": ["exp", "sub", "iss"]},
+            )
+        except InvalidTokenError as exc:
+            raise UnauthorizedError(
+                "Authentication token verification failed.", code="INVALID_TOKEN"
+            ) from exc
+
+        subject = claims.get("sub")
+        issuer = claims.get("iss")
+        if not isinstance(subject, str) or not subject or not isinstance(issuer, str):
+            raise UnauthorizedError("Token missing required subject/issuer claims.", code="INVALID_TOKEN")
+        raw_email = claims.get("email")
+        email = raw_email if isinstance(raw_email, str) else None
+        return VerifiedToken(
+            provider=self.provider_name,
+            subject=subject,
+            issuer=issuer,
+            audience=None,
+            email=email,
+            claims=claims,
+        )
+
+    async def close(self) -> None:
+        return None
+
+
 def build_auth_provider(
     settings: Settings, *, http_client: httpx.AsyncClient | None = None
 ) -> AuthProvider | None:
-    """Construct the configured OIDC auth provider, or None if OIDC issuer is not yet configured."""
+    """Construct the configured OIDC auth provider, or dev-only demo provider when enabled."""
+    if (
+        settings.environment in (Environment.DEVELOPMENT, Environment.TEST)
+        and settings.demo_auth_enabled
+        and settings.demo_jwt_secret is not None
+    ):
+        return LocalDemoAuthProvider(secret=settings.demo_jwt_secret.get_secret_value())
     if not settings.oidc_issuer or not settings.effective_jwks_url:
         return None
     if settings.auth_provider == "clerk":

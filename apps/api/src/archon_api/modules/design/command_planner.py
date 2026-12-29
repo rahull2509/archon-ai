@@ -59,7 +59,13 @@ def _rebuild(model: BuildingModel, **updates: Any) -> BuildingModel:
 
 
 def _plan_create_wall_rectangle(model: BuildingModel, payload: dict[str, Any], command_id: str) -> ChangeSet:
-    """Create 4 connected walls forming an axis-aligned rectangle in one atomic ChangeSet."""
+    """Create 4 connected walls forming an axis-aligned rectangle in one atomic ChangeSet.
+
+    When ``room_name`` (and optional ``room_function``) are provided, also creates the
+    corresponding wall-bounded ``Room`` at the rectangle center atomically. Reuses any
+    already-existing collinear wall segment on an edge so adjoining rooms share walls
+    without creating duplicate overlapping walls.
+    """
     level_id = str(payload["level_id"])
     p1 = _pt(payload["start"])
     p2 = _pt(payload["end"])
@@ -78,22 +84,53 @@ def _plan_create_wall_rectangle(model: BuildingModel, payload: dict[str, Any], c
     ]
     current = model
     for idx in range(4):
+        seg_a = corners[idx]
+        seg_b = corners[(idx + 1) % 4]
+        # Avoid duplicate wall if an identical segment already exists on this level
+        duplicate = False
+        for existing in current.walls.values():
+            if existing.level_id != level_id:
+                continue
+            ea = current.wall_joints[existing.start_joint_id].position
+            eb = current.wall_joints[existing.end_joint_id].position
+            if (ea == seg_a and eb == seg_b) or (ea == seg_b and eb == seg_a):
+                duplicate = True
+                break
+        if duplicate:
+            continue
         cs_step = create_wall(
             current,
             level_id=level_id,
-            start=corners[idx],
-            end=corners[(idx + 1) % 4],
+            start=seg_a,
+            end=seg_b,
             kind=kind,
             thickness_mm=thickness_mm,
             changeset_id=f"{command_id}-e{idx}",
         )
         current = apply_changeset(current, cs_step)
 
+    room_name = payload.get("room_name")
+    if isinstance(room_name, str) and room_name.strip():
+        room_fn = RoomFunction(payload.get("room_function", "other"))
+        center = Point2D(x=(min_x + max_x) // 2, y=(min_y + max_y) // 2)
+        cs_room = create_room(
+            current,
+            level_id=level_id,
+            name=room_name.strip(),
+            function=room_fn,
+            anchor=center,
+            changeset_id=f"{command_id}-room",
+        )
+        current = apply_changeset(current, cs_room)
+        summary = f"Add {room_name.strip()} ({max_x - min_x}x{max_y - min_y} mm)"
+    else:
+        summary = f"Create rectangle walls ({max_x - min_x}x{max_y - min_y} mm)"
+
     return make_changeset(
         model,
         current,
         changeset_id=command_id,
-        summary=f"Create rectangle walls ({max_x - min_x}x{max_y - min_y} mm)",
+        summary=summary,
         command_type="create_wall_rectangle",
     )
 

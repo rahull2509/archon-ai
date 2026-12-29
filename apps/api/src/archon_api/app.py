@@ -13,7 +13,7 @@ from sqlalchemy.ext.asyncio import AsyncEngine
 
 from archon_api import __version__
 from archon_api.core.auth import AuthProvider, build_auth_provider
-from archon_api.core.config import Settings, get_settings
+from archon_api.core.config import Environment, Settings, get_settings
 from archon_api.core.db.engine import create_runtime_engine, create_session_factory
 from archon_api.core.errors import register_exception_handlers
 from archon_api.core.logging import configure_logging
@@ -27,6 +27,7 @@ from archon_api.modules.construction.api import router as construction_router
 from archon_api.modules.design.api import router as design_router
 from archon_api.modules.health.api import router as health_router
 from archon_api.modules.identity.api import router as identity_router
+from archon_api.modules.identity.demo_auth import router as demo_auth_router
 from archon_api.modules.projects.api import router as projects_router
 from archon_api.modules.tenancy.api import router as tenancy_router
 from archon_api.modules.workflows.api import router as workflows_router
@@ -124,6 +125,8 @@ def create_app(
 
     # Routers
     app.include_router(health_router)
+    if cfg.environment in (Environment.DEVELOPMENT, Environment.TEST) and cfg.demo_auth_enabled:
+        app.include_router(demo_auth_router)
     app.include_router(identity_router)
     app.include_router(tenancy_router)
     app.include_router(projects_router)

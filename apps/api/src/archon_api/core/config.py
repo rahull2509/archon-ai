@@ -10,7 +10,7 @@ from enum import StrEnum
 from functools import lru_cache
 from typing import Literal
 
-from pydantic import Field, SecretStr, field_validator
+from pydantic import Field, SecretStr, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -41,7 +41,9 @@ class Settings(BaseSettings):
 
     # --- HTTP & CORS
     api_prefix: str = "/v1"
-    cors_origins: list[str] = Field(default_factory=lambda: ["http://localhost:3000"])
+    cors_origins: list[str] = Field(
+        default_factory=lambda: ["http://localhost:3000", "http://127.0.0.1:3000"]
+    )
     max_request_body_bytes: int = Field(default=10 * 1024 * 1024, ge=1024)
 
     # --- Database (runtime role: archon_app — MUST NOT be superuser or bypassrls)
@@ -65,7 +67,7 @@ class Settings(BaseSettings):
     readiness_check_timeout_s: float = Field(default=2.0, gt=0.0, le=15.0)
 
     # --- Identity provider (Decision D-010: Clerk via provider-agnostic OIDC/JWKS)
-    auth_provider: Literal["clerk", "oidc"] = "clerk"
+    auth_provider: Literal["clerk", "oidc", "demo"] = "clerk"
     oidc_issuer: str | None = Field(
         default=None,
         description="Expected OIDC token issuer URL (e.g. Clerk Frontend API URL).",
@@ -85,6 +87,19 @@ class Settings(BaseSettings):
     oidc_jwks_cache_ttl_s: int = Field(default=300, ge=30, le=3600)
     oidc_http_timeout_s: float = Field(default=5.0, gt=0.0, le=30.0)
 
+    # --- Local development demo auth (STRICTLY forbidden in staging/production)
+    demo_auth_enabled: bool = Field(
+        default=False,
+        description="Enable local dev-only demo credential sign-in when Clerk is disabled.",
+    )
+    demo_jwt_secret: SecretStr | None = Field(
+        default=None,
+        description="HS256 signing secret for local development demo tokens.",
+    )
+    demo_email: str = Field(default="architect@archon.demo")
+    demo_password: SecretStr | None = Field(default=None)
+    demo_full_name: str = Field(default="Demo Principal Architect")
+
     # --- Commercial SaaS billing (Stripe-compatible, optional in local dev; fail-closed if unset)
     stripe_api_key: SecretStr | None = Field(
         default=None,
@@ -94,6 +109,21 @@ class Settings(BaseSettings):
         default=None,
         description="Webhook signing secret (whsec_...) for HMAC-SHA256 verification.",
     )
+
+    # --- AI LLM Providers (optional; falls back cleanly to deterministic rule + CP-SAT solver)
+    gemini_api_key: SecretStr | None = Field(
+        default=None,
+        description="Google Gemini API key (ARCHON_GEMINI_API_KEY) for LLM routing.",
+    )
+    gemini_model: str = Field(
+        default="gemini-2.5-flash",
+        description="Google Gemini model name used by AI Architect agents.",
+    )
+    openai_api_key: SecretStr | None = Field(
+        default=None,
+        description="Optional OpenAI-compatible API key (ARCHON_OPENAI_API_KEY).",
+    )
+    openai_model: str = Field(default="gpt-4o-mini")
 
     # --- Phase 10: Observability & Production Security
     metrics_enabled: bool = True
@@ -129,6 +159,15 @@ class Settings(BaseSettings):
         if not raw.startswith(("redis://", "rediss://")):
             raise ValueError("Redis URL must start with 'redis://' or 'rediss://'")
         return value
+
+    @model_validator(mode="after")
+    def _forbid_demo_auth_outside_dev(self) -> Settings:
+        if (self.demo_auth_enabled or self.auth_provider == "demo") and self.environment in (
+            Environment.STAGING,
+            Environment.PRODUCTION,
+        ):
+            raise ValueError("Demo authentication is forbidden in staging and production environments.")
+        return self
 
     @property
     def effective_jwks_url(self) -> str | None:

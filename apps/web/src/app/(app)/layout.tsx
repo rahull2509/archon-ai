@@ -19,7 +19,8 @@ export default function AppShellLayout({
 }): React.ReactElement {
   const pathname = usePathname();
   const router = useRouter();
-  const { isLoaded, isSignedIn, isConfigured } = useArchonAuth();
+  const { isLoaded, isSignedIn, isConfigured, isDemoMode, demoUserEmail, signOutDemo } =
+    useArchonAuth();
   const client = useArchonClient();
   const activeOrgId = useOrgStore((s) => s.activeOrgId);
   const setActiveOrgId = useOrgStore((s) => s.setActiveOrgId);
@@ -127,6 +128,26 @@ export default function AppShellLayout({
               <OrgSwitcher organizations={orgsQuery.data} activeOrgId={activeOrgId} />
             )}
             {IS_CLERK_CONFIGURED && <UserButton afterSignOutUrl="/" />}
+            {isDemoMode && (
+              <div className="flex items-center gap-2">
+                <span
+                  className="hidden rounded-full bg-amber-100 px-2.5 py-1 font-mono text-[11px] font-medium text-amber-900 sm:inline-block"
+                  title={demoUserEmail ?? "Local Demo Mode"}
+                >
+                  Demo
+                </span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    signOutDemo();
+                    router.replace("/sign-in");
+                  }}
+                  className="rounded-md border border-slate-200 px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-100"
+                >
+                  Sign out
+                </button>
+              </div>
+            )}
           </div>
         </div>
       </header>

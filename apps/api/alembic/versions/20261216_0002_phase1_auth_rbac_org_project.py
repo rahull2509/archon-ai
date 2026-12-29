@@ -106,8 +106,13 @@ def upgrade() -> None:
                     platform.current_org_id() IS NULL
                     AND platform.current_user_id() IS NOT NULL
                     AND user_id = platform.current_user_id()
-                );
-
+                )
+            """
+        )
+    )
+    op.execute(
+        sa.text(
+            """
             CREATE POLICY org_member_discovery ON tenancy.organizations
                 FOR SELECT
                 USING (
@@ -120,29 +125,28 @@ def upgrade() -> None:
                           AND m.user_id = platform.current_user_id()
                           AND m.status = 'active'
                     )
-                );
-
+                )
+            """
+        )
+    )
+    op.execute(
+        sa.text(
+            """
             CREATE POLICY invitation_token_lookup ON tenancy.invitations
                 FOR SELECT
                 USING (
                     platform.current_org_id() IS NULL
                     AND token_hash = NULLIF(current_setting('app.invitation_token_hash', true), '')
-                );
+                )
             """
         )
     )
 
 
 def downgrade() -> None:
-    op.execute(
-        sa.text(
-            """
-            DROP POLICY IF EXISTS invitation_token_lookup ON tenancy.invitations;
-            DROP POLICY IF EXISTS org_member_discovery ON tenancy.organizations;
-            DROP POLICY IF EXISTS membership_self_discovery ON tenancy.memberships;
-            """
-        )
-    )
+    op.execute(sa.text("DROP POLICY IF EXISTS invitation_token_lookup ON tenancy.invitations"))
+    op.execute(sa.text("DROP POLICY IF EXISTS org_member_discovery ON tenancy.organizations"))
+    op.execute(sa.text("DROP POLICY IF EXISTS membership_self_discovery ON tenancy.memberships"))
 
     for role_code, permission in EXTRA_ROLE_PERMISSIONS:
         op.execute(

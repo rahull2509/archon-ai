@@ -12,11 +12,12 @@ import { useArchonClient } from "@/lib/api";
 import { useOrgStore } from "@/lib/org-store";
 import { useStudioStore } from "@/lib/studio-store";
 import { resolveStudioShortcut } from "@/lib/studio-shortcuts";
+import { translateApiError } from "@/lib/friendly-messages";
 import type { CadCanvasHandle } from "@/components/studio/CadCanvas";
 import type { Viewport3DHandle } from "@/components/studio/Viewport3D";
 import { StudioToolbar } from "@/components/studio/StudioToolbar";
-import { StudioLeftPanel } from "@/components/studio/StudioLeftPanel";
-import { StudioInspector } from "@/components/studio/StudioInspector";
+import { HomeBuilderLeftPanel } from "@/components/studio/HomeBuilderLeftPanel";
+import { HomeBuilderRightPanel } from "@/components/studio/HomeBuilderRightPanel";
 import { StudioBottomBar } from "@/components/studio/StudioBottomBar";
 
 const CadCanvas = dynamic(
@@ -92,14 +93,15 @@ export default function StudioEditorPage(): React.ReactElement {
 
   const handleMutationError = useCallback(
     (err: unknown) => {
+      const mode = useStudioStore.getState().uiMode;
       if (err instanceof ArchonApiError) {
         if (err.status === 409) {
-          setSaveStatus("conflict", "Model updated elsewhere. Reload required.");
+          setSaveStatus("conflict", "Your home was updated elsewhere. Click Reload to sync.");
         } else {
-          setSaveStatus("error", err.message);
+          setSaveStatus("error", mode === "simple" ? translateApiError(err.message) : err.message);
         }
       } else {
-        setSaveStatus("error", "Unexpected error committing CAD command.");
+        setSaveStatus("error", "Could not apply that change. Please try again.");
       }
     },
     [setSaveStatus]
@@ -371,10 +373,10 @@ export default function StudioEditorPage(): React.ReactElement {
       />
 
       <div className="flex min-h-0 flex-1 overflow-hidden">
-        <StudioLeftPanel onCommand={dispatchCommand} />
+        <HomeBuilderLeftPanel onCommand={dispatchCommand} />
         <main className="relative flex min-w-0 flex-1 overflow-hidden">
           {(viewMode === "2d" || viewMode === "split") && (
-            <div className={viewMode === "split" ? "h-full w-1/2 border-r border-slate-800" : "h-full w-full"}>
+            <div className={viewMode === "split" ? "h-full w-1/2 border-r border-slate-300 dark:border-slate-800" : "h-full w-full"}>
               <CadCanvas ref={canvasRef} onCommand={dispatchCommand} />
             </div>
           )}
@@ -384,7 +386,7 @@ export default function StudioEditorPage(): React.ReactElement {
             </div>
           )}
         </main>
-        <StudioInspector
+        <HomeBuilderRightPanel
           projectId={projectId}
           modelId={modelId}
           onCommand={dispatchCommand}
@@ -411,6 +413,15 @@ export default function StudioEditorPage(): React.ReactElement {
           canvasRef.current?.zoomToFit();
           viewport3DRef.current?.zoomToFit();
         }}
+        onZoomIn={() => canvasRef.current?.zoomIn()}
+        onZoomOut={() => canvasRef.current?.zoomOut()}
+        onAddFloor={(name) =>
+          dispatchCommand("create_level", {
+            name,
+            height_mm: 3200,
+            default_wall_height_mm: 3000,
+          })
+        }
       />
     </div>
   );

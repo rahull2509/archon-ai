@@ -67,16 +67,24 @@ def upgrade() -> None:
         VALUES
             ('free', 'Starter', 'Explore 2D/3D CAD and preliminary AI design on 2 projects.',
              0, 0, 'USD', 2, 2, 20, 10,
-             '{"ifc_interop":false,"custom_price_books":false,"sso_enabled":false,"audit_export":false}'::jsonb),
+             jsonb_build_object(
+                 'ifc_interop', false, 'custom_price_books', false,
+                 'sso_enabled', false, 'audit_export', false)),
             ('pro', 'Professional', 'For solo architects & builders with full QTO, BOQ, DXF/IFC4.',
              4900, 46800, 'USD', 5, 25, 250, 200,
-             '{"ifc_interop":true,"custom_price_books":true,"sso_enabled":false,"audit_export":true}'::jsonb),
+             jsonb_build_object(
+                 'ifc_interop', true, 'custom_price_books', true,
+                 'sso_enabled', false, 'audit_export', true)),
             ('studio', 'Studio Team', 'Multi-user studio with approvals, visual diff & RFQs.',
              19900, 190800, 'USD', 25, 200, 1500, 1500,
-             '{"ifc_interop":true,"custom_price_books":true,"sso_enabled":false,"audit_export":true}'::jsonb),
+             jsonb_build_object(
+                 'ifc_interop', true, 'custom_price_books', true,
+                 'sso_enabled', false, 'audit_export', true)),
             ('enterprise', 'Enterprise', 'Enterprise scale with SAML/OIDC SSO, SCIM & data residency.',
              79900, 766800, 'USD', 500, 10000, 25000, 25000,
-             '{"ifc_interop":true,"custom_price_books":true,"sso_enabled":true,"audit_export":true}'::jsonb)
+             jsonb_build_object(
+                 'ifc_interop', true, 'custom_price_books', true,
+                 'sso_enabled', true, 'audit_export', true))
         ON CONFLICT (code) DO NOTHING
         """
     )

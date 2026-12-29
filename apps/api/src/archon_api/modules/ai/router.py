@@ -7,7 +7,15 @@ from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, Request, Response, status
 
-from archon_ai import WhatIfScenario
+from archon_ai import ArchonOrchestrator, ModelRouter, WhatIfScenario
+from archon_ai.providers import (
+    DeterministicRuleProvider,
+    GeminiProvider,
+    LLMProvider,
+    ModelRoute,
+    OpenAICompatibleProvider,
+)
+from archon_api.core.config import Settings
 from archon_api.core.db.dependencies import get_session_factory
 from archon_api.core.rate_limit import rate_limit
 from archon_api.modules.ai.intelligence_service import (
@@ -47,6 +55,37 @@ router = APIRouter(
 )
 
 
+def _orchestrator_from_request(request: Request) -> ArchonOrchestrator | None:
+    settings: Settings | None = getattr(request.app.state, "settings", None)
+    if settings is None:
+        return None
+    if settings.gemini_api_key is not None:
+        providers: dict[str, LLMProvider] = {
+            "deterministic": DeterministicRuleProvider(),
+            "gemini": GeminiProvider(api_key=settings.gemini_api_key.get_secret_value()),
+        }
+        route = ModelRoute("gemini", settings.gemini_model)
+        return ArchonOrchestrator(
+            router=ModelRouter(
+                providers=providers,
+                routes={"classify": route, "extract": route, "plan": route, "reason": route, "vision": route},
+            )
+        )
+    if settings.openai_api_key is not None:
+        providers = {
+            "deterministic": DeterministicRuleProvider(),
+            "openai": OpenAICompatibleProvider(api_key=settings.openai_api_key.get_secret_value()),
+        }
+        route = ModelRoute("openai", settings.openai_model)
+        return ArchonOrchestrator(
+            router=ModelRouter(
+                providers=providers,
+                routes={"classify": route, "extract": route, "plan": route, "reason": route, "vision": route},
+            )
+        )
+    return None
+
+
 @router.post(
     "/models/{model_id}/ai/runs",
     response_model=AIRunResponse,
@@ -69,6 +108,7 @@ async def post_ai_run(
         num_candidates=payload.num_candidates,
         seed=payload.seed,
         request_id=str(req_id),
+        orchestrator=_orchestrator_from_request(request),
     )
 
 

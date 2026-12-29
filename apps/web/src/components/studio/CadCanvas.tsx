@@ -6,7 +6,6 @@ import type Konva from "konva";
 import type { Point2D, Wall } from "@archon/cbm-ts";
 import {
   distanceMm,
-  formatLength,
   isWallVisible,
   projectPointToSegment,
   resolveDimensionEndpoints,
@@ -17,10 +16,19 @@ import {
 import type { DesignCommandType } from "@archon/api-client";
 import { FURNITURE_CATALOG } from "@archon/engine-3d";
 import { useStudioStore } from "@/lib/studio-store";
+import { formatFriendlyDimensions, formatFriendlyLength } from "@/lib/friendly-messages";
+import {
+  HOME_BUILDER_CATALOG,
+  resolveCatalogDrop,
+  type HomeBuilderCatalogItem,
+  type ResolvedDropAction,
+} from "@/lib/home-builder-catalog";
 
 export interface CadCanvasHandle {
   exportPngDataUrl: () => string | null;
   zoomToFit: () => void;
+  zoomIn: () => void;
+  zoomOut: () => void;
   commitNumericLength: (mm: number) => void;
 }
 
@@ -61,8 +69,23 @@ export const CadCanvas = forwardRef<CadCanvasHandle, CadCanvasProps>(function Ca
   const setCursor = useStudioStore((s) => s.setCursor);
   const activeSnap = useStudioStore((s) => s.activeSnap);
   const setNumericInput = useStudioStore((s) => s.setNumericInput);
+  const uiMode = useStudioStore((s) => s.uiMode);
+  const activeDragItem = useStudioStore((s) => s.activeDragItem);
+  const setActiveDragItem = useStudioStore((s) => s.setActiveDragItem);
+  const recordRecentItem = useStudioStore((s) => s.recordRecentItem);
+  const setSaveStatus = useStudioStore((s) => s.setSaveStatus);
+  const setActiveTool = useStudioStore((s) => s.setActiveTool);
+  const setDefaultWallKind = useStudioStore((s) => s.setDefaultWallKind);
+  const setDefaultWallThicknessMm = useStudioStore((s) => s.setDefaultWallThicknessMm);
+  const showEmptyCanvasTip = useStudioStore((s) => s.showEmptyCanvasTip);
+  const dismissEmptyCanvasTip = useStudioStore((s) => s.dismissEmptyCanvasTip);
+  const toggleCopilot = useStudioStore((s) => s.toggleCopilot);
 
   const [size, setSize] = useState({ width: 960, height: 640 });
+  const [dropPreview, setDropPreview] = useState<{
+    item: HomeBuilderCatalogItem;
+    resolved: ResolvedDropAction;
+  } | null>(null);
   const [draftStart, setDraftStart] = useState<Point2D | null>(null);
   const [draftCurrent, setDraftCurrent] = useState<Point2D | null>(null);
   const [marquee, setMarquee] = useState<{ start: Point2D; end: Point2D } | null>(null);
@@ -116,9 +139,23 @@ export const CadCanvas = forwardRef<CadCanvasHandle, CadCanvasProps>(function Ca
     });
   };
 
+  const zoomBy = (factor: number) => {
+    const newScale = Math.max(0.005, Math.min(0.4, viewport.scale * factor));
+    const cx = size.width / 2;
+    const cy = size.height / 2;
+    const worldCenter = s2w(cx, cy);
+    setViewport({
+      scale: newScale,
+      offsetX: cx - worldCenter.x * newScale,
+      offsetY: cy + worldCenter.y * newScale,
+    });
+  };
+
   useImperativeHandle(ref, () => ({
     exportPngDataUrl: () => stageRef.current?.toDataURL({ pixelRatio: 2 }) ?? null,
     zoomToFit,
+    zoomIn: () => zoomBy(1.22),
+    zoomOut: () => zoomBy(0.82),
     commitNumericLength: (mm: number) => {
       if (!draftStart || !draftCurrent || !activeLevelId || mm <= 0) return;
       const dx = draftCurrent.x - draftStart.x;
@@ -494,12 +531,93 @@ export const CadCanvas = forwardRef<CadCanvasHandle, CadCanvasProps>(function Ca
     }
   }
 
+  const resolveDragItem = (e: React.DragEvent<HTMLDivElement>): HomeBuilderCatalogItem | null => {
+    if (activeDragItem) return activeDragItem;
+    const itemId = e.dataTransfer.getData("application/x-archon-item");
+    if (!itemId) return null;
+    return HOME_BUILDER_CATALOG.find((i) => i.id === itemId) ?? null;
+  };
+
+  const handleDragOver = (e: React.DragEvent<HTMLDivElement>) => {
+    if (!model || !activeLevelId) return;
+    const item = resolveDragItem(e);
+    if (!item) return;
+    e.preventDefault();
+    e.dataTransfer.dropEffect = "copy";
+    const rect = containerRef.current?.getBoundingClientRect();
+    if (!rect) return;
+    const worldPt = s2w(e.clientX - rect.left, e.clientY - rect.top);
+    const resolved = resolveCatalogDrop(
+      model,
+      activeLevelId,
+      item,
+      worldPt,
+      Math.max(100, snapSettings.gridStepMm)
+    );
+    setDropPreview({ item, resolved });
+  };
+
+  const handleDragLeave = (e: React.DragEvent<HTMLDivElement>) => {
+    if (e.currentTarget.contains(e.relatedTarget as Node | null)) return;
+    setDropPreview(null);
+  };
+
+  const handleDrop = (e: React.DragEvent<HTMLDivElement>) => {
+    e.preventDefault();
+    if (!model || !activeLevelId) {
+      setDropPreview(null);
+      return;
+    }
+    const item = resolveDragItem(e);
+    if (!item) {
+      setDropPreview(null);
+      return;
+    }
+    const rect = containerRef.current?.getBoundingClientRect();
+    if (!rect) {
+      setDropPreview(null);
+      return;
+    }
+    const worldPt = s2w(e.clientX - rect.left, e.clientY - rect.top);
+    const resolved = resolveCatalogDrop(
+      model,
+      activeLevelId,
+      item,
+      worldPt,
+      Math.max(100, snapSettings.gridStepMm)
+    );
+    setDropPreview(null);
+    setActiveDragItem(null);
+
+    if (!resolved.valid) {
+      setSaveStatus("error", resolved.reason ?? "Could not place item here.");
+      return;
+    }
+    if (resolved.activateWallTool) {
+      setDefaultWallKind(
+        resolved.activateWallTool.kind === "exterior" ? "exterior" : "interior"
+      );
+      setDefaultWallThicknessMm(resolved.activateWallTool.thicknessMm);
+      setActiveTool("wall");
+      recordRecentItem(item.id);
+      return;
+    }
+    if (resolved.command) {
+      onCommand(resolved.command.type, resolved.command.payload);
+      recordRecentItem(item.id);
+      setActiveTool("select");
+    }
+  };
+
   return (
     <div
       ref={containerRef}
       className="relative h-full w-full overflow-hidden select-none"
       style={{ backgroundColor: palette.bg }}
       onContextMenu={(e) => e.preventDefault()}
+      onDragOver={handleDragOver}
+      onDragLeave={handleDragLeave}
+      onDrop={handleDrop}
     >
       <Stage
         ref={stageRef}
@@ -824,7 +942,7 @@ export const CadCanvas = forwardRef<CadCanvasHandle, CadCanvasProps>(function Ca
                       y={w2sY(my) - 18}
                       width={90}
                       align="center"
-                      text={formatLength(len, displayUnit)}
+                      text={formatFriendlyLength(len, displayUnit)}
                       fontSize={11}
                       fontFamily="JetBrains Mono, monospace"
                       fill={palette.dimColor}
@@ -870,8 +988,8 @@ export const CadCanvas = forwardRef<CadCanvasHandle, CadCanvasProps>(function Ca
                 align="center"
                 text={
                   activeTool === "rect"
-                    ? `${formatLength(Math.abs(draftCurrent.x - draftStart.x), displayUnit)} × ${formatLength(Math.abs(draftCurrent.y - draftStart.y), displayUnit)}`
-                    : formatLength(distanceMm(draftStart, draftCurrent), displayUnit)
+                    ? `${formatFriendlyLength(Math.abs(draftCurrent.x - draftStart.x), displayUnit)} × ${formatFriendlyLength(Math.abs(draftCurrent.y - draftStart.y), displayUnit)}`
+                    : formatFriendlyLength(distanceMm(draftStart, draftCurrent), displayUnit)
                 }
                 fontSize={12}
                 fontStyle="bold"
@@ -892,6 +1010,68 @@ export const CadCanvas = forwardRef<CadCanvasHandle, CadCanvasProps>(function Ca
               strokeWidth={1}
               dash={marquee.end.x < marquee.start.x ? [4, 4] : undefined}
             />
+          )}
+
+          {/* Live Drag-and-Drop Ghost Preview */}
+          {dropPreview && (
+            <Group listening={false}>
+              {dropPreview.resolved.previewBox ? (
+                <>
+                  <Rect
+                    x={w2sX(dropPreview.resolved.previewBox.x)}
+                    y={w2sY(
+                      dropPreview.resolved.previewBox.y +
+                        dropPreview.resolved.previewBox.depthMm
+                    )}
+                    width={dropPreview.resolved.previewBox.widthMm * viewport.scale}
+                    height={dropPreview.resolved.previewBox.depthMm * viewport.scale}
+                    fill={
+                      dropPreview.resolved.valid
+                        ? `${dropPreview.item.accentColor}30`
+                        : "rgba(239,68,68,0.18)"
+                    }
+                    stroke={
+                      dropPreview.resolved.valid ? dropPreview.item.accentColor : "#ef4444"
+                    }
+                    strokeWidth={2.5}
+                    dash={[8, 4]}
+                    cornerRadius={4}
+                  />
+                  <Text
+                    x={w2sX(dropPreview.resolved.previewBox.x)}
+                    y={
+                      w2sY(
+                        dropPreview.resolved.previewBox.y +
+                          dropPreview.resolved.previewBox.depthMm / 2
+                      ) - 14
+                    }
+                    width={Math.max(110, dropPreview.resolved.previewBox.widthMm * viewport.scale)}
+                    align="center"
+                    text={`${dropPreview.item.label}\n${formatFriendlyDimensions(
+                      dropPreview.resolved.previewBox.widthMm,
+                      dropPreview.resolved.previewBox.depthMm,
+                      displayUnit
+                    )}`}
+                    fontSize={12}
+                    fontStyle="bold"
+                    fill={dropPreview.resolved.valid ? palette.roomText : "#ef4444"}
+                  />
+                </>
+              ) : (
+                <Circle
+                  x={w2sX(dropPreview.resolved.snappedPoint.x)}
+                  y={w2sY(dropPreview.resolved.snappedPoint.y)}
+                  radius={14}
+                  fill={
+                    dropPreview.resolved.valid
+                      ? "rgba(16,185,129,0.28)"
+                      : "rgba(239,68,68,0.25)"
+                  }
+                  stroke={dropPreview.resolved.valid ? "#10b981" : "#ef4444"}
+                  strokeWidth={2.5}
+                />
+              )}
+            </Group>
           )}
 
           {/* Snap glyph */}
@@ -934,6 +1114,45 @@ export const CadCanvas = forwardRef<CadCanvasHandle, CadCanvasProps>(function Ca
           })}
         </Layer>
       </Stage>
+
+      {/* Live Drag Validation Hint Banner */}
+      {dropPreview && !dropPreview.resolved.valid && dropPreview.resolved.reason && (
+        <div className="pointer-events-none absolute left-1/2 top-4 z-20 -translate-x-1/2 rounded-full border border-amber-400/50 bg-amber-950/90 px-4 py-1.5 text-xs font-medium text-amber-200 shadow-lg">
+          {dropPreview.resolved.reason}
+        </div>
+      )}
+
+      {/* Welcoming Empty-Canvas Onboarding Hint (Simple Mode) */}
+      {uiMode === "simple" && showEmptyCanvasTip && levelWalls.length === 0 && !dropPreview && (
+        <div className="pointer-events-auto absolute bottom-5 left-1/2 z-20 flex w-full max-w-lg -translate-x-1/2 items-center justify-between gap-3 rounded-2xl border border-blue-500/30 bg-white/95 px-4 py-3 text-xs text-slate-800 shadow-xl backdrop-blur dark:bg-slate-900/95 dark:text-slate-100">
+          <div>
+            <p className="font-semibold text-blue-600 dark:text-blue-400">
+              Start building your dream home
+            </p>
+            <p className="mt-0.5 text-[11px] opacity-80">
+              Drag any room (Living Room, Bedroom, Kitchen) from the left panel onto your plot — or
+              let AI design your entire floor plan.
+            </p>
+          </div>
+          <div className="flex shrink-0 items-center gap-1.5">
+            <button
+              type="button"
+              onClick={toggleCopilot}
+              className="rounded-lg bg-violet-600 px-3 py-1.5 text-[11px] font-semibold text-white hover:bg-violet-500"
+            >
+              AI Design
+            </button>
+            <button
+              type="button"
+              onClick={dismissEmptyCanvasTip}
+              className="rounded-lg px-2 py-1.5 text-[11px] opacity-60 hover:opacity-100"
+              aria-label="Dismiss tip"
+            >
+              ✕
+            </button>
+          </div>
+        </div>
+      )}
 
       {/* Right-click context menu */}
       {contextMenu && (

@@ -3,7 +3,10 @@
 import { create } from "zustand";
 import type { BuildingModel, Point2D, SnapResult, SnapSettings } from "@archon/cbm-ts";
 import type { DerivedSummaryDTO, ValidationIssueDTO } from "@archon/api-client";
+import type { FriendlyUnit } from "./friendly-messages";
+import type { HomeBuilderCatalogItem, PaletteCategory } from "./home-builder-catalog";
 
+export type StudioUIMode = "simple" | "pro";
 export type ViewMode = "2d" | "3d" | "split";
 export type FloorDisplayMode = "all" | "up_to_active" | "active_only";
 export type CameraPreset = "perspective" | "top" | "front" | "side" | "walk";
@@ -48,12 +51,22 @@ export interface StudioState {
   saveStatus: "saved" | "saving" | "conflict" | "error";
   statusMessage: string | null;
 
+  /** Simple Mode is the beginner-friendly default; Pro Mode unlocks full precision CAD. */
+  uiMode: StudioUIMode;
+  activePaletteCategory: PaletteCategory;
+  activeDragItem: HomeBuilderCatalogItem | null;
+  leftPanelOpen: boolean;
+  rightPanelOpen: boolean;
+  showEmptyCanvasTip: boolean;
+  favoriteItemIds: string[];
+  recentItemIds: string[];
+
   activeTool: CadTool;
   activeLevelId: string | null;
   selectedIds: string[];
   layers: LayerVisibility;
   snapSettings: SnapSettings;
-  displayUnit: "m" | "mm";
+  displayUnit: FriendlyUnit;
   defaultWallThicknessMm: number;
   defaultWallKind: "exterior" | "interior";
   editorTheme: "dark" | "light";
@@ -85,13 +98,21 @@ export interface StudioState {
     canUndo: boolean;
     canRedo: boolean;
   }) => void;
+  setUIMode: (mode: StudioUIMode) => void;
+  setActivePaletteCategory: (category: PaletteCategory) => void;
+  setActiveDragItem: (item: HomeBuilderCatalogItem | null) => void;
+  toggleLeftPanel: () => void;
+  toggleRightPanel: () => void;
+  dismissEmptyCanvasTip: () => void;
+  toggleFavoriteItem: (itemId: string) => void;
+  recordRecentItem: (itemId: string) => void;
   setSaveStatus: (status: StudioState["saveStatus"], message?: string | null) => void;
   setActiveTool: (tool: CadTool) => void;
   setActiveLevelId: (levelId: string) => void;
   setSelectedIds: (ids: string[]) => void;
   toggleLayer: (key: keyof LayerVisibility) => void;
   updateSnapSettings: (patch: Partial<SnapSettings>) => void;
-  setDisplayUnit: (unit: "m" | "mm") => void;
+  setDisplayUnit: (unit: FriendlyUnit) => void;
   setDefaultWallThicknessMm: (mm: number) => void;
   setDefaultWallKind: (kind: "exterior" | "interior") => void;
   toggleTheme: () => void;
@@ -123,6 +144,15 @@ export const useStudioStore = create<StudioState>((set) => ({
   saveStatus: "saved",
   statusMessage: null,
 
+  uiMode: "simple",
+  activePaletteCategory: "rooms",
+  activeDragItem: null,
+  leftPanelOpen: true,
+  rightPanelOpen: true,
+  showEmptyCanvasTip: true,
+  favoriteItemIds: ["room_living", "room_master_bedroom", "room_kitchen", "door_single", "win_double"],
+  recentItemIds: [],
+
   activeTool: "select",
   activeLevelId: null,
   selectedIds: [],
@@ -136,7 +166,7 @@ export const useStudioStore = create<StudioState>((set) => ({
     validation: true,
   },
   snapSettings: {
-    gridStepMm: 500,
+    gridStepMm: 250,
     snapToGrid: true,
     snapToEndpoints: true,
     snapToIntersections: true,
@@ -145,10 +175,10 @@ export const useStudioStore = create<StudioState>((set) => ({
     angleStepDeg: 15,
     toleranceMm: 300,
   },
-  displayUnit: "m",
+  displayUnit: "ft",
   defaultWallThicknessMm: 200,
   defaultWallKind: "exterior",
-  editorTheme: "dark",
+  editorTheme: "light",
   showHistory: false,
   showCopilot: false,
   showIntelligence: false,
@@ -190,10 +220,35 @@ export const useStudioStore = create<StudioState>((set) => ({
         statusMessage: null,
       };
     }),
+  setUIMode: (uiMode) =>
+    set((s) => ({
+      uiMode,
+      activeDragItem: null,
+      displayUnit: uiMode === "pro" && s.displayUnit === "ft" ? "m" : s.displayUnit,
+    })),
+  setActivePaletteCategory: (activePaletteCategory) => set({ activePaletteCategory }),
+  setActiveDragItem: (activeDragItem) => set({ activeDragItem }),
+  toggleLeftPanel: () => set((s) => ({ leftPanelOpen: !s.leftPanelOpen })),
+  toggleRightPanel: () => set((s) => ({ rightPanelOpen: !s.rightPanelOpen })),
+  dismissEmptyCanvasTip: () => set({ showEmptyCanvasTip: false }),
+  toggleFavoriteItem: (itemId) =>
+    set((s) => ({
+      favoriteItemIds: s.favoriteItemIds.includes(itemId)
+        ? s.favoriteItemIds.filter((id) => id !== itemId)
+        : [itemId, ...s.favoriteItemIds],
+    })),
+  recordRecentItem: (itemId) =>
+    set((s) => ({
+      recentItemIds: [itemId, ...s.recentItemIds.filter((id) => id !== itemId)].slice(0, 12),
+    })),
   setSaveStatus: (saveStatus, statusMessage = null) => set({ saveStatus, statusMessage }),
   setActiveTool: (activeTool) => set({ activeTool, numericInput: "" }),
   setActiveLevelId: (activeLevelId) => set({ activeLevelId, selectedIds: [] }),
-  setSelectedIds: (selectedIds) => set({ selectedIds }),
+  setSelectedIds: (selectedIds) =>
+    set((s) => ({
+      selectedIds,
+      rightPanelOpen: selectedIds.length > 0 ? true : s.rightPanelOpen,
+    })),
   toggleLayer: (key) => set((s) => ({ layers: { ...s.layers, [key]: !s.layers[key] } })),
   updateSnapSettings: (patch) => set((s) => ({ snapSettings: { ...s.snapSettings, ...patch } })),
   setDisplayUnit: (displayUnit) => set({ displayUnit }),
@@ -207,6 +262,7 @@ export const useStudioStore = create<StudioState>((set) => ({
       showIntelligence: false,
       showConstruction: false,
       showWorkflows: false,
+      rightPanelOpen: !s.showCopilot ? true : s.rightPanelOpen,
     })),
   toggleIntelligence: () =>
     set((s) => ({
@@ -214,6 +270,7 @@ export const useStudioStore = create<StudioState>((set) => ({
       showCopilot: false,
       showConstruction: false,
       showWorkflows: false,
+      rightPanelOpen: !s.showIntelligence ? true : s.rightPanelOpen,
     })),
   toggleConstruction: () =>
     set((s) => ({
@@ -221,6 +278,7 @@ export const useStudioStore = create<StudioState>((set) => ({
       showCopilot: false,
       showIntelligence: false,
       showWorkflows: false,
+      rightPanelOpen: !s.showConstruction ? true : s.rightPanelOpen,
     })),
   toggleWorkflows: () =>
     set((s) => ({
@@ -228,6 +286,7 @@ export const useStudioStore = create<StudioState>((set) => ({
       showCopilot: false,
       showIntelligence: false,
       showConstruction: false,
+      rightPanelOpen: !s.showWorkflows ? true : s.rightPanelOpen,
     })),
   setViewMode: (viewMode) => set({ viewMode }),
   setFloorDisplayMode: (floorDisplayMode) => set({ floorDisplayMode }),

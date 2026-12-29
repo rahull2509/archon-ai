@@ -294,15 +294,25 @@ def upgrade() -> None:
                 RAISE EXCEPTION 'revision history is immutable; UPDATE is forbidden'
                     USING ERRCODE = '42501';
             END;
-            $$;
-
+            $$
+            """
+        )
+    )
+    op.execute(
+        sa.text(
+            """
             CREATE TRIGGER trg_revisions_immutable
                 BEFORE UPDATE ON revision.revisions
-                FOR EACH ROW EXECUTE FUNCTION revision.prevent_update();
-
+                FOR EACH ROW EXECUTE FUNCTION revision.prevent_update()
+            """
+        )
+    )
+    op.execute(
+        sa.text(
+            """
             CREATE TRIGGER trg_changesets_immutable
                 BEFORE UPDATE ON revision.changesets
-                FOR EACH ROW EXECUTE FUNCTION revision.prevent_update();
+                FOR EACH ROW EXECUTE FUNCTION revision.prevent_update()
             """
         )
     )
